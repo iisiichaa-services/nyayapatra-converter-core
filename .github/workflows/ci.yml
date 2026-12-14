@@ -52,12 +52,12 @@ jobs:
       - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: cargo clippy --locked --all-targets -- -D warnings
       - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo clippy --locked --no-default-features --all-targets -- -D warnings
+        run: cargo clippy --locked -p nyayapatra-converter-core --no-default-features --all-targets -- -D warnings
       # Unit, integration and doc tests.
       - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: cargo test --locked
       - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo test --locked --no-default-features
+        run: cargo test --locked -p nyayapatra-converter-core --no-default-features
       - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
         run: cargo doc --locked --no-deps
         env:

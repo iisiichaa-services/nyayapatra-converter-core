@@ -84,6 +84,16 @@ let docx = std::fs::read("in.docx")?;
 std::fs::write("out.docx", convert_docx(&docx, Direction::PreetiToUnicode, &p2u)?)?;
 ```
 
+### Command line
+
+The `nyayapatra` binary (crate `crates/cli`, not published to crates.io) wraps the same API:
+
+```sh
+nyayapatra to-unicode 'g]kfn'          # or pipe text on stdin
+echo 'नेपाल' | nyayapatra to-preeti
+nyayapatra docx in.docx -o out.docx --to unicode   # or --to preeti; never overwrites the input
+```
+
 ### Python
 
 ```python

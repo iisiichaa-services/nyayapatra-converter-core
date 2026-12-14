@@ -13,9 +13,9 @@ CI (`.github/workflows/ci.yml`) runs all of these; run the relevant ones before 
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
-cargo clippy --locked --no-default-features --all-targets -- -D warnings
+cargo clippy --locked -p nyayapatra-converter-core --no-default-features --all-targets -- -D warnings
 cargo test --locked                       # unit, integration and doc tests
-cargo test --locked --no-default-features # text engine only (no docx)
+cargo test --locked -p nyayapatra-converter-core --no-default-features # text engine only (no docx); -p is needed because the CLI enables docx through feature unification
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 
 # Python bindings crate (separate workspace, own Cargo.lock)
@@ -37,6 +37,7 @@ Cargo workspace: `crates/core` is the published crate `nyayapatra-converter-core
 - `crates/core/src/preeti_to_unicode.rs`: splits on whitespace, char-maps each word, then `reorder` puts glyphs in logical Unicode order: settles `m` (modifier, may change a letter several syllables back), nukta, ikar (ि typed before the letter in Preeti), ट्ट, then a single syllable scan that places reph (`{`) and vowel signs/marks. `{` and `m` are deliberately left unmapped by the char map.
 - `crates/core/src/unicode_to_preeti.rs`: derived from globalpolicy/UnicodeToPreeti (MIT). Keep its license header and `NOTICE` intact. Normalizes (nukta folding, half-letter placeholders in the Private Use Area) then maps.
 - `crates/core/src/docx.rs` (`docx` feature, default on): rewrites only `word/document.xml` body runs, resolving fonts via run → style → doc defaults in `styles.xml`; splices edits into the original XML text rather than re-serializing, copying every other zip entry unchanged. Enforces size/element/entry limits and refuses `DOCTYPE`. The scope limits in README "Document limits" are intentional (full conversion is the private Nyayapatra product); don't expand them casually.
+- `crates/cli`: package `nyayapatra-cli`, binary `nyayapatra` (clap): `to-unicode`, `to-preeti`, `docx`; thin wrapper over the core API, `publish = false` (GitHub release binaries only). Keep `main.rs` a plain subcommand enum so more (e.g. `mcp`) can be added.
 - `python/src/lib.rs`: thin bindings (`preeti_to_unicode`, `unicode_to_preeti`, `convert_docx`) with cached static rules; type stubs in `python/nyayapatra_converter_core.pyi`.
 
 ## Tests and fixtures

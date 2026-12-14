@@ -1,0 +1,22 @@
+[package]
+name = "nyayapatra-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Command-line Preeti <-> Unicode Nepali converter"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/iisiichaa-services/nyayapatra-converter-core"
+# Shipped as GitHub release binaries, not on crates.io.
+publish = false
+
+[[bin]]
+name = "nyayapatra"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+# The docx feature is what `nyayapatra docx` needs, so it is always on here.
+nyayapatra-converter-core = { path = "../core", features = ["docx"] }
+
+[dev-dependencies]
+zip = { version = "9.7.1", features = ["deflate"], default-features = false }
