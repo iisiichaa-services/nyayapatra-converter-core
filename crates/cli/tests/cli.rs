@@ -27,29 +27,35 @@ fn stdout(o: &Output) -> String {
 #[test]
 fn text_from_argument() {
     assert_eq!(
-        stdout(&nyayapatra(&["to-unicode", "g]kfn"], None)),
+        stdout(&nyayapatra(&["text", "--to", "unicode", "g]kfn"], None)),
         "नेपाल\n"
     );
-    assert_eq!(stdout(&nyayapatra(&["to-preeti", "नेपाल"], None)), "g]kfn\n");
+    assert_eq!(
+        stdout(&nyayapatra(&["text", "--to", "preeti", "नेपाल"], None)),
+        "g]kfn\n"
+    );
 }
 
 #[test]
 fn text_from_stdin() {
     assert_eq!(
-        stdout(&nyayapatra(&["to-unicode"], Some("g]kfn\n"))),
+        stdout(&nyayapatra(&["text", "--to", "unicode"], Some("g]kfn\n"))),
         "नेपाल\n"
     );
     assert_eq!(
-        stdout(&nyayapatra(&["to-preeti"], Some("नेपाल\n"))),
+        stdout(&nyayapatra(&["text", "--to", "preeti"], Some("नेपाल\n"))),
         "g]kfn\n"
     );
 }
 
 #[test]
 fn text_starting_with_hyphen() {
-    assert_eq!(stdout(&nyayapatra(&["to-unicode", "-gd"], None)), "(नम\n");
-    assert!(stdout(&nyayapatra(&["--help"], None)).contains("to-unicode"));
-    assert!(stdout(&nyayapatra(&["to-unicode", "-h"], None)).contains("Usage"));
+    assert_eq!(
+        stdout(&nyayapatra(&["text", "--to", "unicode", "-gd"], None)),
+        "(नम\n"
+    );
+    assert!(stdout(&nyayapatra(&["--help"], None)).contains("text"));
+    assert!(stdout(&nyayapatra(&["text", "--to", "unicode", "-h"], None)).contains("Usage"));
 }
 
 // Minimal docx, as in crates/core/tests/docx.rs.

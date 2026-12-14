@@ -16,23 +16,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Convert Preeti text to Unicode (reads stdin when TEXT is omitted)
-    ToUnicode {
-        #[arg(allow_hyphen_values = true)]
-        text: Option<String>,
-    },
-    /// Convert Unicode text to Preeti (reads stdin when TEXT is omitted)
-    ToPreeti {
+    /// Convert text (reads stdin when TEXT is omitted)
+    Text {
+        #[arg(long)]
+        to: Target,
         #[arg(allow_hyphen_values = true)]
         text: Option<String>,
     },
     /// Convert a .docx file (preview quality)
     Docx {
+        #[arg(long)]
+        to: Target,
         input: PathBuf,
         #[arg(short, long)]
         output: PathBuf,
-        #[arg(long)]
-        to: Target,
     },
 }
 
@@ -109,9 +106,8 @@ fn docx(input: PathBuf, output: PathBuf, direction: Direction) -> Result<(), Str
 
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
-        Command::ToUnicode { text: t } => text(Direction::PreetiToUnicode, t),
-        Command::ToPreeti { text: t } => text(Direction::UnicodeToPreeti, t),
-        Command::Docx { input, output, to } => docx(input, output, to.direction()),
+        Command::Text { to, text: t } => text(to.direction(), t),
+        Command::Docx { to, input, output } => docx(input, output, to.direction()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

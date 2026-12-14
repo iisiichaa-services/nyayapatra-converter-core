@@ -89,9 +89,9 @@ std::fs::write("out.docx", convert_docx(&docx, Direction::PreetiToUnicode, &p2u)
 The `nyayapatra` binary (crate `crates/cli`, not published to crates.io) wraps the same API:
 
 ```sh
-nyayapatra to-unicode 'g]kfn'          # or pipe text on stdin
-echo 'नेपाल' | nyayapatra to-preeti
-nyayapatra docx in.docx -o out.docx --to unicode   # or --to preeti; refuses an OUT that is the same path as IN (after resolving symlinks)
+nyayapatra text --to unicode 'g]kfn'   # or pipe text on stdin
+echo 'नेपाल' | nyayapatra text --to preeti
+nyayapatra docx --to unicode in.docx -o out.docx   # or --to preeti; refuses an OUT that is the same path as IN (after resolving symlinks)
 ```
 
 ### Python
