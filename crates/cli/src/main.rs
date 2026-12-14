@@ -17,9 +17,15 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Convert Preeti text to Unicode (reads stdin when TEXT is omitted)
-    ToUnicode { text: Option<String> },
+    ToUnicode {
+        #[arg(allow_hyphen_values = true)]
+        text: Option<String>,
+    },
     /// Convert Unicode text to Preeti (reads stdin when TEXT is omitted)
-    ToPreeti { text: Option<String> },
+    ToPreeti {
+        #[arg(allow_hyphen_values = true)]
+        text: Option<String>,
+    },
     /// Convert a .docx file (preview quality)
     Docx {
         input: PathBuf,
@@ -54,11 +60,18 @@ fn text(direction: Direction, arg: Option<String>) -> Result<(), String> {
             let mut s = String::new();
             std::io::stdin()
                 .read_to_string(&mut s)
-                .map_err(|e| format!("cannot read stdin: {e}"))?;
+                .map_err(|e| {
+                    format!("cannot read stdin: {e} (input must be UTF-8; convert with e.g. `iconv -f cp1252 -t utf-8`)")
+                })?;
             write!(out, "{}", direction.convert(&rules, &s))
         }
     };
-    res.map_err(|e| format!("cannot write output: {e}"))
+    match res.and_then(|()| out.flush()) {
+        // e.g. `| head`: the reader left, which is not an error.
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        r => r,
+    }
+    .map_err(|e| format!("cannot write output: {e}"))
 }
 
 fn docx(input: PathBuf, output: PathBuf, direction: Direction) -> Result<(), String> {
@@ -72,7 +85,16 @@ fn docx(input: PathBuf, output: PathBuf, direction: Direction) -> Result<(), Str
     let rules = ProcessedRules::builtin(direction);
     let out = convert_docx(&bytes, direction, &rules)
         .map_err(|e| format!("cannot convert {}: {e}", input.display()))?;
-    std::fs::write(&output, out).map_err(|e| format!("cannot write {}: {e}", output.display()))
+    // Write beside OUT and rename over it, so a failed write never destroys an existing OUT.
+    let mut tmp = output.clone().into_os_string();
+    tmp.push(format!(".{}.tmp", std::process::id()));
+    let tmp = PathBuf::from(tmp);
+    std::fs::write(&tmp, out)
+        .and_then(|()| std::fs::rename(&tmp, &output))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })
+        .map_err(|e| format!("cannot write {}: {e}", output.display()))
 }
 
 fn main() -> ExitCode {

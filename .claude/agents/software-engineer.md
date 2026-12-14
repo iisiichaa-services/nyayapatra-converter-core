@@ -17,7 +17,7 @@ Read `CLAUDE.md` first. Then:
 - New behavior gets a test: `reported_cases` in `crates/core/tests/reviewed_map.rs` for conversion fixes, `crates/core/tests/docx.rs` for document behavior, unit tests next to new helpers.
 - Never regenerate golden files to make tests pass. If outputs change on purpose, list them and say why.
 - Add a `crates/core/CHANGELOG.md` entry for user-visible changes. Don't bump versions.
-- Before finishing, run `cargo fmt --all`, both clippy runs (`--all-targets` with and without `--no-default-features`, `-D warnings`) and both `cargo test --locked` runs.
+- Before finishing, run `cargo fmt --all`, both clippy runs (`--all-targets` with and without `--no-default-features`, `-D warnings`; the latter as `-p nyayapatra-converter-core --no-default-features`, since the CLI enables docx workspace-wide) and both `cargo test --locked` runs.
 
 Report what changed, the test results, and anything skipped.
 

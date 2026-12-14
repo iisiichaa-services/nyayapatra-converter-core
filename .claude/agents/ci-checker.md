@@ -15,9 +15,9 @@ cargo fmt --all --check
 for f in LICENSE-MIT LICENSE-APACHE NOTICE; do cmp "$f" "python/$f"; done
 for f in LICENSE-MIT LICENSE-APACHE NOTICE; do cmp "$f" "crates/core/$f"; done
 cargo clippy --locked --all-targets -- -D warnings
-cargo clippy --locked --no-default-features --all-targets -- -D warnings
+cargo clippy --locked -p nyayapatra-converter-core --no-default-features --all-targets -- -D warnings
 cargo test --locked
-cargo test --locked --no-default-features
+cargo test --locked -p nyayapatra-converter-core --no-default-features
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 cargo fmt --manifest-path python/Cargo.toml --check
 cargo clippy --locked --manifest-path python/Cargo.toml -- -D warnings

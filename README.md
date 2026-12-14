@@ -91,7 +91,7 @@ The `nyayapatra` binary (crate `crates/cli`, not published to crates.io) wraps t
 ```sh
 nyayapatra to-unicode 'g]kfn'          # or pipe text on stdin
 echo 'नेपाल' | nyayapatra to-preeti
-nyayapatra docx in.docx -o out.docx --to unicode   # or --to preeti; never overwrites the input
+nyayapatra docx in.docx -o out.docx --to unicode   # or --to preeti; refuses an OUT that is the same path as IN (after resolving symlinks)
 ```
 
 ### Python
@@ -136,7 +136,7 @@ with open("in.docx", "rb") as f:
 
 ```sh
 cargo test                           # unit, golden, word-list and document tests
-cargo test --no-default-features     # text only
+cargo test -p nyayapatra-converter-core --no-default-features  # text only
 cargo clippy --all-targets -- -D warnings
 ```
 

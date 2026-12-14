@@ -6,7 +6,7 @@ rust-version = "1.89"
 description = "Command-line Preeti <-> Unicode Nepali converter"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/iisiichaa-services/nyayapatra-converter-core"
-# Shipped as GitHub release binaries, not on crates.io.
+# Will ship as GitHub release binaries (#6), not on crates.io.
 publish = false
 
 [[bin]]

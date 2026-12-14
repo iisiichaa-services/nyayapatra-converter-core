@@ -45,6 +45,13 @@ fn text_from_stdin() {
     );
 }
 
+#[test]
+fn text_starting_with_hyphen() {
+    assert_eq!(stdout(&nyayapatra(&["to-unicode", "-gd"], None)), "(नम\n");
+    assert!(stdout(&nyayapatra(&["--help"], None)).contains("to-unicode"));
+    assert!(stdout(&nyayapatra(&["to-unicode", "-h"], None)).contains("Usage"));
+}
+
 // Minimal docx, as in crates/core/tests/docx.rs.
 fn docx(body: &str) -> Vec<u8> {
     let mut z = ZipWriter::new(Cursor::new(Vec::new()));
@@ -89,6 +96,28 @@ fn docx_round_trip_and_no_overwrite() {
     assert!(!r.status.success());
     assert!(String::from_utf8_lossy(&r.stderr).contains("overwrite"));
     assert_eq!(std::fs::read(&inp).unwrap(), before);
+
+    // Same file through a different spelling.
+    let dotted = format!("{}/./in.docx", dir.display());
+    let r = nyayapatra(&["docx", i, "-o", &dotted, "--to", "unicode"], None);
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("overwrite"));
+
+    // Missing input.
+    let missing = dir.join("nope.docx");
+    let r = nyayapatra(
+        &[
+            "docx",
+            missing.to_str().unwrap(),
+            "-o",
+            o,
+            "--to",
+            "unicode",
+        ],
+        None,
+    );
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("cannot read"));
 
     // Not a docx: clear error, non-zero exit.
     std::fs::write(&inp, "plain").unwrap();
