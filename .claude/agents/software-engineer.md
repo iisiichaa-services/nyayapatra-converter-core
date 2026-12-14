@@ -16,7 +16,7 @@ Read `CLAUDE.md` first. Then:
 - Code must build with and without the `docx` feature. If the public API changes, update `python/src/lib.rs`, `python/nyayapatra_converter_core.pyi`, the README examples and the doc tests to match.
 - New behavior gets a test: `reported_cases` in `crates/core/tests/reviewed_map.rs` for conversion fixes, `crates/core/tests/docx.rs` for document behavior, unit tests next to new helpers.
 - Never regenerate golden files to make tests pass. If outputs change on purpose, list them and say why.
-- Add a `CHANGELOG.md` entry for user-visible changes. Don't bump versions.
+- Add a `crates/core/CHANGELOG.md` entry for user-visible changes. Don't bump versions.
 - Before finishing, run `cargo fmt --all`, both clippy runs (`--all-targets` with and without `--no-default-features`, `-D warnings`) and both `cargo test --locked` runs.
 
 Report what changed, the test results, and anything skipped.

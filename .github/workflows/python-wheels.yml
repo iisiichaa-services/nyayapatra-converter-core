@@ -13,7 +13,7 @@ on:
   push:
     tags: ["v*.*.*"]
   pull_request:
-    paths: ['python/**', '.github/workflows/python-wheels.yml']
+    paths: ['python/**', 'crates/core/**', '.github/workflows/python-wheels.yml']
   workflow_dispatch:
     inputs:
       tag:

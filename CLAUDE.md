@@ -6,6 +6,8 @@ Rust crate converting Nepali text between Preeti (legacy ASCII font encoding) an
 
 ## Commands
 
+Besides the commands below, CI `cmp`s `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` at the root against their copies in `python/` and `crates/core/`.
+
 CI (`.github/workflows/ci.yml`) runs all of these; run the relevant ones before finishing:
 
 ```sh
@@ -46,8 +48,8 @@ Cargo workspace: `crates/core` is the published crate `nyayapatra-converter-core
 ## Release and housekeeping
 
 - `version` in `crates/core/Cargo.toml` and `python/Cargo.toml` must match; release is triggered by pushing tag `vX.Y.Z` on a main commit whose CI and security workflows passed.
-- Add a `CHANGELOG.md` entry for user-visible changes.
-- `LICENSE-*` and `NOTICE` are duplicated in `python/` and `crates/core/`, and `README.md` and `CHANGELOG.md` in `crates/core/` (the published crate ships them); edit the root file, then copy it. All must stay byte-identical (CI `cmp`s them).
+- Add a `crates/core/CHANGELOG.md` entry for user-visible changes.
+- `LICENSE-*` and `NOTICE` are duplicated in `python/` and `crates/core/` (the published crate ships them); edit the root file, then copy it. All must stay byte-identical (CI `cmp`s them). The README is shared via `readme = "../../README.md"`; the changelog lives in `crates/core/`.
 
 ## Subagents and workflow
 

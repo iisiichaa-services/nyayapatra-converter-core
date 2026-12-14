@@ -56,11 +56,11 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Release notes from CHANGELOG.md
+      - name: Release notes from crates/core/CHANGELOG.md
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if grep -qF "## [$VERSION] - Unreleased" CHANGELOG.md; then
+          if grep -qF "## [$VERSION] - Unreleased" crates/core/CHANGELOG.md; then
             echo "::error::date the CHANGELOG heading"
             exit 1
           fi
@@ -68,9 +68,9 @@ jobs:
             !found && (h == $0 || index($0, h " ") == 1) { found=1; next }
             found && /^## \[/ { exit }
             found { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          ' crates/core/CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
           if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
-            echo "::error::CHANGELOG.md has no entry for $VERSION"
+            echo "::error::crates/core/CHANGELOG.md has no entry for $VERSION"
             exit 1
           fi
       # The tagged commit is on main, so ci.yml and security.yml already ran on it there; reuse those
