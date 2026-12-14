@@ -1,0 +1,25 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "nyayapatra-converter-core"
+requires-python = ">=3.9"
+description = "Preeti <-> Unicode Nepali text converter, plus a simple preview .docx converter"
+license = { text = "MIT OR Apache-2.0" }
+readme = "README.md"
+keywords = ["nepali", "preeti", "unicode", "docx", "devanagari"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Nepali",
+    "Topic :: Text Processing",
+]
+dynamic = ["version"]
+
+[tool.maturin]
+module-name = "nyayapatra_converter_core"
+strip = true
+
+[project.urls]
+Repository = "https://github.com/iisiichaa-services/nyayapatra-converter-core"

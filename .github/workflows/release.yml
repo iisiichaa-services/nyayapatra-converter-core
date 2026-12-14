@@ -1,0 +1,139 @@
+name: release
+
+# Push a tag vX.Y.Z matching `version` in Cargo.toml . Creates a GitHub
+# release with the CHANGELOG entry as its notes, then publishes the crate to crates.io (trusted
+# publishing: no stored token; the job runs in the `crates-io` environment).
+# The tagged commit must be on main and its ci.yml and security.yml runs there must have succeeded
+# (each waited for up to 45 minutes; the tree is not tested twice).
+#
+# GitHub-hosted runner, as ci.yml.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Runner: GitHub-hosted only (public repo: never self-hosted, fork PRs would run on it).
+
+jobs:
+  release:
+    name: GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: write # gh release create
+      actions: read # gh run list
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # All branches, for the "on main" check.
+          fetch-depth: 0
+      - name: Tag matches Cargo.toml and the commit is on main
+        id: version
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::No X.Y.Z version in Cargo.toml: '$VERSION'"
+            exit 1
+          fi
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $VERSION"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on main; tag a commit of main"
+            exit 1
+          fi
+          PY="$(sed -n 's/^version = "\([0-9.]*\)".*$/\1/p' python/Cargo.toml | head -n 1)"
+          if [ "$PY" != "$VERSION" ]; then
+            echo "::error::python/Cargo.toml version $PY does not match Cargo.toml version $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if grep -qF "## [$VERSION] - Unreleased" CHANGELOG.md; then
+            echo "::error::date the CHANGELOG heading"
+            exit 1
+          fi
+          awk -v h="## [$VERSION]" '
+            !found && (h == $0 || index($0, h " ") == 1) { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/release-notes.md"; then
+            echo "::error::CHANGELOG.md has no entry for $VERSION"
+            exit 1
+          fi
+      # The tagged commit is on main, so ci.yml and security.yml already ran on it there; reuse those
+      # results. Both have the same paths-ignore, so a docs-only commit has neither run: the "no run"
+      # case below refuses it (tag a commit that had CI).
+      - name: ci.yml and security.yml passed on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_CONFIG_DIR: ${{ runner.temp }}/gh
+        run: |
+          for wf in ci.yml security.yml; do
+            missing=0
+            ok=0
+            for _ in $(seq 1 90); do # up to 45 minutes each (they run in parallel, so rarely more)
+              run="$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$wf" --commit "$GITHUB_SHA" \
+                --branch main --limit 1 --json status,conclusion \
+                --jq '.[0] | "\(.status) \(.conclusion)"')" || run=error
+              case "$run" in
+                "completed success") echo "$wf succeeded on main for $GITHUB_SHA"; ok=1; break ;;
+                completed*) echo "::error::$wf on main for $GITHUB_SHA ended '${run#completed }'; re-run $wf on main, then re-run this workflow"; exit 1 ;;
+                ""|null*|error) # no run yet; give a just-pushed commit about 2.5 minutes to get one
+                  missing=$((missing + 1))
+                  if [ "$missing" -gt 4 ]; then
+                    echo "::error::No $wf run on main for $GITHUB_SHA (docs-only commits skip it). Re-run it on main or tag a commit that had CI."
+                    exit 1
+                  fi ;;
+                *) missing=0; echo "$wf is $run; waiting" ;;
+              esac
+              sleep 30
+            done
+            if [ "$ok" != 1 ]; then
+              echo "::error::$wf on main for $GITHUB_SHA is still running after 45 minutes; re-run this release when it finishes"
+              exit 1
+            fi
+          done
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh keeps its config and state under $RUNNER_TEMP, never ~/.config/gh.
+          export GH_CONFIG_DIR="$RUNNER_TEMP/gh"
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+  crates-io:
+    name: Publish to crates.io
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write # trusted publishing (OIDC)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          components: ""
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

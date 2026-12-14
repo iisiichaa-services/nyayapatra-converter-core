@@ -1,0 +1,46 @@
+name: security
+
+# Dependency advisories, Weekly as well, so new advisories surface
+# without a code change. GitHub-hosted runner, as ci.yml.
+on:
+  # By hand, e.g. for a main commit a force-push gave no push run (release.yml needs one).
+  workflow_dispatch:
+  pull_request:
+    paths-ignore: ['README.md', 'tests/**/*.md', 'LICENSE*']
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'tests/**/*.md', 'LICENSE*']
+  schedule:
+    - cron: "23 3 * * 1" # Mondays
+
+concurrency:
+  # Pushes to main are never cancelled and get their own group (the SHA): release.yml needs a
+  # finished run for the tagged commit (same as ci.yml).
+  group: security-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Runner: GitHub-hosted only (public repo: never self-hosted, fork PRs would run on it).
+
+jobs:
+  audit:
+    name: "Rust: cargo audit"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          components: ""
+          cargo-audit: "true"
+      # shortcut: vulnerabilities fail, warnings (unmaintained, yanked) do not; add `--deny warnings`
+      # once the lockfile is clean.
+      - run: cargo audit
+      - run: cargo audit --file python/Cargo.lock

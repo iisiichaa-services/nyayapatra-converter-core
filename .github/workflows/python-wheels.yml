@@ -1,0 +1,227 @@
+name: python-wheels
+
+# Builds the Python wheels (abi3, Python >= 3.9) and an sdist, attaches them to the GitHub
+# release for the tag, then uploads them to PyPI (trusted publishing, `pypi` environment). On a tag push it waits for release.yml to create the release (which itself
+# waits for ci.yml and security.yml on main), so nothing is attached to a tag that failed those
+# checks. Run it by hand with a tag to add wheels to an existing release. On a pull request touching python/ it builds and smoke-tests only;
+# nothing is
+# uploaded.
+#
+# Runner: GitHub-hosted, as in ci.yml. Wheels: Linux x86_64 and aarch64 (manylinux2014), macOS
+# universal2 (Apple silicon and Intel), Windows x86_64.
+on:
+  push:
+    tags: ["v*.*.*"]
+  pull_request:
+    paths: ['python/**', '.github/workflows/python-wheels.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and attach wheels to (vX.Y.Z)
+        required: true
+
+concurrency:
+  group: python-wheels-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  # Linux wheels: zig cross-links the manylinux2014 (glibc 2.17) wheels with no container, which
+  # on a shared self-hosted runner would leave root-owned files in the workspace. Everything lives
+  # in $RUNNER_TEMP and the tool cache, never in the owner's home.
+  linux:
+    name: wheel linux-${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', env.TAG) }}
+      - name: Tag matches python/Cargo.toml
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^version = "\([0-9.]*\)".*$/\1/p' python/Cargo.toml | head -n 1)"
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match python/Cargo.toml version $VERSION"
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          components: ""
+          targets: ${{ matrix.arch }}-unknown-linux-gnu
+      # Caches out of the owner's home: zig, cargo-zigbuild's wrappers and pip all use ~/.cache.
+      - name: Runner-local target dir and caches
+        run: |
+          {
+            echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/nyayapatra-converter-core/target-wheel-${{ matrix.arch }}"
+            echo "XDG_CACHE_HOME=$RUNNER_TEMP/cache"
+            echo "PIP_CACHE_DIR=$RUNNER_TEMP/pip-cache"
+          } >> "$GITHUB_ENV"
+      # shortcut: versions pinned, hashes not (as ci.yml's python job).
+      - name: Build the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          . "$RUNNER_TEMP/venv/bin/activate"
+          pip install maturin==1.16.0 ziglang==0.17.1
+          maturin build --release --locked --zig --target ${{ matrix.arch }}-unknown-linux-gnu \
+            --compatibility manylinux2014 --out dist --manifest-path python/Cargo.toml
+      # x86_64 only: the aarch64 wheel cannot run on the runner.
+      - name: Smoke test the wheel
+        if: matrix.arch == 'x86_64'
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/pip" install --no-index --find-links dist nyayapatra-converter-core
+          "$RUNNER_TEMP/smoke/bin/python" -c "import nyayapatra_converter_core as n; assert n.preeti_to_unicode('g]kfn') == 'नेपाल'"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-linux-${{ matrix.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  # macOS and Windows wheels, built natively on GitHub-hosted runners (rustup is preinstalled there).
+  native:
+    name: wheel ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-universal2
+            os: macos-latest
+            target: universal2-apple-darwin
+            rust-targets: aarch64-apple-darwin x86_64-apple-darwin
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            rust-targets: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', env.TAG) }}
+      - name: Tag matches python/Cargo.toml
+        if: github.event_name != 'pull_request'
+        run: |
+          VERSION="$(sed -n 's/^version = "\([0-9.]*\)".*$/\1/p' python/Cargo.toml | head -n 1)"
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match python/Cargo.toml version $VERSION"
+            exit 1
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Same pinned toolchain as .github/actions/rust-toolchain (which is Linux-only).
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          rustup default 1.100.1
+          rustup target add ${{ matrix.rust-targets }}
+      # shortcut: versions pinned, hashes not (as ci.yml's python job).
+      - name: Build the wheel
+        run: |
+          python -m pip install maturin==1.16.0
+          maturin build --release --locked --target ${{ matrix.target }} --out dist \
+            --manifest-path python/Cargo.toml
+      - name: Smoke test the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          py="$RUNNER_TEMP/smoke/bin/python"
+          [ -x "$py" ] || py="$RUNNER_TEMP/smoke/Scripts/python.exe"
+          "$py" -m pip install --no-index --find-links dist nyayapatra-converter-core
+          "$py" -c "import nyayapatra_converter_core as n; assert n.preeti_to_unicode('g]kfn') == '\u0928\u0947\u092a\u093e\u0932'"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: sdist
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', env.TAG) }}
+      # The action pip-installs into whichever python3 is first on PATH: on a self-hosted runner that
+      # would be the owner's, so give it a throwaway venv (as ci.yml's python job does).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Throwaway venv first on PATH
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: "1.16.0"
+          command: sdist
+          args: --out dist --manifest-path python/Cargo.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  upload:
+    name: Attach to the GitHub release
+    needs: [linux, native, sdist]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    permissions:
+      contents: write # gh release upload
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_CONFIG_DIR: ${{ runner.temp }}/gh
+        run: |
+          # release.yml creates the release only after CI and the audit passed; wait for it
+          # (up to 70 minutes), never create it here.
+          for _ in $(seq 1 140); do
+            gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null \
+            || { echo "::error::no GitHub release for $TAG; re-run when release.yml has created it"; exit 1; }
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+
+  pypi:
+    name: Publish to PyPI
+    needs: upload
+    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write # trusted publishing (OIDC)
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

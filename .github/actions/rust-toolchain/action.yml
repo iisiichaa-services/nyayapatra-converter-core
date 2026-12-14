@@ -1,0 +1,72 @@
+name: Rust toolchain (isolated)
+description: >
+  rustup and cargo under the runner's tool cache, never $HOME, with every download pinned and
+  checksum-verified.
+# To bump a pin, check the new sha256 against the asset digest GitHub shows for the release.
+inputs:
+  toolchain:
+    description: Toolchain to install and make the default (the pinned stable, or the MSRV).
+    default: "1.100.1" # upgrades are deliberate: bump by hand
+  components:
+    description: Comma-separated rustup components.
+    default: rustfmt,clippy
+  targets:
+    description: Comma-separated extra rustup targets (for cross builds).
+    default: ""
+  cargo-audit:
+    description: Also install the pinned cargo-audit release.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # rustup-init pinned and checksum-verified (never a script piped into a shell), self-update off.
+    - name: rustup and the toolchain
+      shell: bash
+      env:
+        RUSTUP_VERSION: "1.29.3"
+        RUSTUP_SHA256: b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        COMPONENTS: ${{ inputs.components }}
+        TARGETS: ${{ inputs.targets }}
+      run: |
+        set -euo pipefail
+        # CARGO_HOME is set before any cargo call in the job, so cargo never uses ~/.cargo; cargo's
+        # config discovery still walks up to $HOME/.cargo/config.toml, so refuse if one exists.
+        for f in "$HOME/.cargo/config.toml" "$HOME/.cargo/config"; do
+          if [ -e "$f" ]; then
+            echo "::error::$f exists and would apply to CI's cargo (config discovery walks up to \$HOME)"
+            exit 1
+          fi
+        done
+        export CARGO_HOME="$RUNNER_TOOL_CACHE/nyayapatra-converter-core/cargo"
+        export RUSTUP_HOME="$RUNNER_TOOL_CACHE/nyayapatra-converter-core/rustup"
+        { echo "CARGO_HOME=$CARGO_HOME"; echo "RUSTUP_HOME=$RUSTUP_HOME"; } >> "$GITHUB_ENV"
+        rustup="$CARGO_HOME/bin/rustup"
+        if [ ! -x "$rustup" ] || [ "$("$rustup" --version 2>/dev/null | cut -d' ' -f2)" != "$RUSTUP_VERSION" ]; then
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/rustup-init" \
+            "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init"
+          echo "$RUSTUP_SHA256  $RUNNER_TEMP/rustup-init" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/rustup-init"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain none
+          rm -f "$RUNNER_TEMP/rustup-init"
+        fi
+        "$rustup" set auto-self-update disable
+        echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+        args=()
+        if [ -n "$COMPONENTS" ]; then args+=(--component "$COMPONENTS"); fi
+        "$rustup" toolchain install "$TOOLCHAIN" --profile minimal --no-self-update "${args[@]}"
+        if [ -n "$TARGETS" ]; then "$rustup" target add --toolchain "$TOOLCHAIN" ${TARGETS//,/ }; fi
+        "$rustup" default "$TOOLCHAIN"
+        "$rustup" show active-toolchain
+    - name: cargo-audit
+      if: inputs.cargo-audit == 'true'
+      shell: bash
+      env:
+        VERSION: "0.23.0"
+        SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+      run: |
+        name="cargo-audit-x86_64-unknown-linux-musl-v$VERSION"
+        "$GITHUB_WORKSPACE/.github/scripts/install-binary.sh" "$CARGO_HOME/bin" cargo-audit \
+          "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v$VERSION/$name.tgz" \
+          "$SHA256" "$name/cargo-audit"
+        cargo audit --version

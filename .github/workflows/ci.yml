@@ -1,0 +1,116 @@
+name: ci
+
+# Checks. release.yml does not rerun them: it requires a successful run of
+# this workflow, and of security.yml, on main for the tagged commit.
+#
+# The toolchain is pinned and checksum-verified (.github/actions/rust-toolchain).
+on:
+  # By hand, e.g. for a main commit a force-push gave no push run (release.yml needs one).
+  workflow_dispatch:
+  pull_request:
+    paths-ignore: ['README.md', 'tests/**/*.md', 'LICENSE*']
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'tests/**/*.md', 'LICENSE*']
+
+concurrency:
+  # Pushes to main are never cancelled (release.yml needs a finished run for every main commit), so
+  # each push gets its own group (the SHA); PR runs share one per ref and cancel as before.
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+# Runner: GitHub-hosted only (public repo: never self-hosted, fork PRs would run on it).
+
+jobs:
+  # One job for every check: all steps run even when an earlier one fails, so one push shows every
+  # problem.
+  check:
+    name: "Rust: fmt, clippy, tests, docs"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        id: toolchain
+      - name: Runner-local target dir
+        run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/nyayapatra-converter-core/target-check" >> "$GITHUB_ENV"
+      - run: cargo fmt --all --check
+      # The wheels ship python/'s copies of the license files; keep them identical to the root ones.
+      - if: ${{ !cancelled() }}
+        run: for f in LICENSE-MIT LICENSE-APACHE NOTICE; do cmp "$f" "python/$f"; done
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo clippy --locked --no-default-features --all-targets -- -D warnings
+      # Unit, integration and doc tests.
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo test --locked
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo test --locked --no-default-features
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo doc --locked --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      # The Python bindings crate (own workspace).
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo fmt --manifest-path python/Cargo.toml --check
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: cargo clippy --locked --manifest-path python/Cargo.toml -- -D warnings
+
+  # The oldest compiler the crate claims: `rust-version` in Cargo.toml.
+  msrv:
+    name: "Rust: MSRV check"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read rust-version
+        id: msrv
+        run: |
+          v="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
+          [ -n "$v" ] || { echo "::error::no rust-version in Cargo.toml"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+          components: ""
+      - name: Runner-local target dir
+        run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/nyayapatra-converter-core/target-msrv" >> "$GITHUB_ENV"
+      - run: cargo check --locked --all-targets
+
+  # Builds the extension and runs the pytest suite on one Python (the wheel is abi3, so one version
+  # covers the ABI; wheels for other platforms are built by python-wheels.yml).
+  python:
+    name: "Python: build and pytest"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: ./.github/actions/rust-toolchain
+      - name: Runner-local target dir
+        run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/nyayapatra-converter-core/target-python" >> "$GITHUB_ENV"
+      # shortcut: versions pinned, hashes not; move to a hashed requirements file if the test tools
+      # ever matter beyond CI.
+      - name: Build and test
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          . "$RUNNER_TEMP/venv/bin/activate"
+          pip install maturin==1.16.0 pytest==9.2.0
+          maturin develop --locked --manifest-path python/Cargo.toml
+          python -m pytest python/tests
