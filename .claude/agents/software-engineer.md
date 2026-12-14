@@ -1,6 +1,7 @@
 ---
 name: software-engineer
 description: Use PROACTIVELY. Implements features and fixes in this crate and its Python bindings, keeping CI green. Use for code changes to src/, tests/ or python/.
+model: sonnet
 tools: Bash, Read, Grep, Glob, Edit, Write
 skills:
   - ponytail:ponytail
@@ -19,3 +20,5 @@ Read `CLAUDE.md` first. Then:
 - Before finishing, run `cargo fmt --all`, both clippy runs (`--all-targets` with and without `--no-default-features`, `-D warnings`) and both `cargo test --locked` runs.
 
 Report what changed, the test results, and anything skipped.
+
+When given review findings: address every one (fix it, or explain in your report why it is wrong). Never skip one silently. Never merge a PR or push to `main`.

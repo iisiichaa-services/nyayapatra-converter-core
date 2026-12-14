@@ -1,6 +1,7 @@
 ---
 name: conversion-debugger
 description: Use PROACTIVELY. Given text that converts wrongly (Preeti -> Unicode or Unicode -> Preeti), finds the root cause in the engine, fixes it, and adds a regression test. Use for bug reports about specific words.
+model: sonnet
 tools: Bash, Read, Grep, Edit
 skills:
   - ponytail:ponytail
