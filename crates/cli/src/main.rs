@@ -86,18 +86,20 @@ fn docx(input: PathBuf, output: PathBuf, direction: Direction) -> Result<(), Str
     let out = convert_docx(&bytes, direction, &rules)
         .map_err(|e| format!("cannot convert {}: {e}", input.display()))?;
     // Write beside OUT and rename over it, so a failed write never destroys an existing OUT.
-    // Resolve a symlinked OUT so the target is updated, not the link replaced.
+    // Resolve a symlinked OUT so the target is updated, not the link replaced (a dangling symlink is replaced by a regular file).
     let output = output.canonicalize().unwrap_or(output);
     let mut tmp = output.clone().into_os_string();
     tmp.push(format!(".{}.tmp", std::process::id()));
     let tmp = PathBuf::from(tmp);
+    // Keeps an existing OUT's mode, applied after the rename (a read-only temp breaks it on
+    // Windows); owner and ACLs are not preserved.
+    let perms = std::fs::metadata(&output).map(|m| m.permissions());
     std::fs::write(&tmp, out)
-        .and_then(|()| {
-            // Keeps an existing OUT's mode; owner and ACLs are not preserved.
-            if let Ok(m) = std::fs::metadata(&output) {
-                let _ = std::fs::set_permissions(&tmp, m.permissions());
+        .and_then(|()| std::fs::rename(&tmp, &output))
+        .inspect(|()| {
+            if let Ok(p) = perms {
+                let _ = std::fs::set_permissions(&output, p);
             }
-            std::fs::rename(&tmp, &output)
         })
         .inspect_err(|_| {
             let _ = std::fs::remove_file(&tmp);
