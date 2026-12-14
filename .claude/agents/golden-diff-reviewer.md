@@ -1,6 +1,7 @@
 ---
 name: golden-diff-reviewer
 description: Use PROACTIVELY. After a converter change, runs the golden tests and explains every changed output, flagging likely regressions. Use when tests/golden fails or before accepting a regenerated golden diff.
+model: opus
 tools: Bash, Read, Grep
 skills:
   - ponytail:ponytail

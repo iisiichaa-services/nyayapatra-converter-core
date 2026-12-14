@@ -47,16 +47,18 @@ MSRV is `rust-version` in `Cargo.toml` (1.89, edition 2024); CI checks it with `
 - Add a `CHANGELOG.md` entry for user-visible changes.
 - `LICENSE-*` and `NOTICE` are duplicated in `python/` and must stay byte-identical (CI `cmp`s them).
 
-## Subagents
+## Subagents and workflow
 
-Delegate every task to a subagent in `.claude/agents/`; don't do the work in the main session. Pick by task:
+Delegate every task to a subagent in `.claude/agents/`; don't do the work in the main session. Every agent works in ponytail mode (full).
 
-- Code change (feature, fix, refactor, bindings): `software-engineer`, then `core-reviewer` on the result.
-- Wrong conversion of a specific word or text: `conversion-debugger`.
-- Golden test failures or a regenerated golden diff: `golden-diff-reviewer`.
-- "Does CI pass?" / before committing: `ci-checker`.
-- Preparing a release or tag: `release-prepper`.
-- Review of a branch, PR or diff: `core-reviewer`.
-- Anything else: `software-engineer`.
+Any change to the repo follows this loop:
 
-Run independent agents in parallel. Every agent works in ponytail mode (full).
+1. Create a branch off `main`. Never commit to or push `main`.
+2. **Code (Sonnet):** `software-engineer` makes the change (`conversion-debugger` for a wrongly converted word).
+3. **CI:** `ci-checker` runs the CI checks locally. On failure, send the report back to the coding agent and repeat.
+4. **Review (Opus):** `core-reviewer` reviews the branch diff (`git diff main...HEAD`). Add `golden-diff-reviewer` if golden outputs changed.
+5. **Address:** send every finding back to `software-engineer`. Each finding is fixed or answered with a reason. Then repeat steps 3–4 until the reviewer reports nothing left and CI passes.
+6. Push the branch and open a PR (`gh pr create`). Put the review findings and how each was addressed in the PR body. Wait for the GitHub CI and security workflows to pass; if they fail, go back to step 2.
+7. Stop. Report the PR link. **The user merges; never merge a PR yourself.**
+
+Other tasks: "does CI pass?" → `ci-checker`; release or tag prep → `release-prepper`; review of an existing branch or PR → `core-reviewer`; anything else → `software-engineer`. Run independent agents in parallel.

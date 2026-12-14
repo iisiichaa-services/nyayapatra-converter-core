@@ -1,6 +1,7 @@
 ---
 name: core-reviewer
 description: Use PROACTIVELY. Reviews a diff to the conversion engine, docx converter or bindings for correctness, safety and compatibility. Use on a branch, PR or uncommitted change before merging.
+model: opus
 tools: Bash, Read, Grep, Glob
 skills:
   - ponytail:ponytail
