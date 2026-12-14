@@ -24,28 +24,30 @@ maturin develop --locked --manifest-path python/Cargo.toml && python -m pytest p
 
 Single test: `cargo test --test golden`, `cargo test --test reviewed_map reported_cases`, `cargo test <name>`.
 
-MSRV is `rust-version` in `Cargo.toml` (1.89, edition 2024); CI checks it with `cargo check --all-targets`.
+MSRV is `rust-version` in `crates/core/Cargo.toml` (1.89, edition 2024); CI checks it with `cargo check --all-targets`.
 
 ## Architecture
 
-- `src/lib.rs`: public API. `Direction::convert(&rules, text)` dispatches to `convert_to_unicode` / `convert_to_preeti`. `#![forbid(unsafe_code)]`.
-- `src/rules.rs`: `ProcessedRules::builtin(direction)` builds an `Arc<HashMap>` char map from `src/preeti_map.rs` (two static tables). Build once, share across threads.
-- `src/preeti_to_unicode.rs`: splits on whitespace, char-maps each word, then `reorder` puts glyphs in logical Unicode order: settles `m` (modifier, may change a letter several syllables back), nukta, ikar (ि typed before the letter in Preeti), ट्ट, then a single syllable scan that places reph (`{`) and vowel signs/marks. `{` and `m` are deliberately left unmapped by the char map.
-- `src/unicode_to_preeti.rs`: derived from globalpolicy/UnicodeToPreeti (MIT). Keep its license header and `NOTICE` intact. Normalizes (nukta folding, half-letter placeholders in the Private Use Area) then maps.
-- `src/docx.rs` (`docx` feature, default on): rewrites only `word/document.xml` body runs, resolving fonts via run → style → doc defaults in `styles.xml`; splices edits into the original XML text rather than re-serializing, copying every other zip entry unchanged. Enforces size/element/entry limits and refuses `DOCTYPE`. The scope limits in README "Document limits" are intentional (full conversion is the private Nyayapatra product); don't expand them casually.
+Cargo workspace: `crates/core` is the published crate `nyayapatra-converter-core`; `python/` is a separate workspace.
+
+- `crates/core/src/lib.rs`: public API. `Direction::convert(&rules, text)` dispatches to `convert_to_unicode` / `convert_to_preeti`. `#![forbid(unsafe_code)]`.
+- `crates/core/src/rules.rs`: `ProcessedRules::builtin(direction)` builds an `Arc<HashMap>` char map from `crates/core/src/preeti_map.rs` (two static tables). Build once, share across threads.
+- `crates/core/src/preeti_to_unicode.rs`: splits on whitespace, char-maps each word, then `reorder` puts glyphs in logical Unicode order: settles `m` (modifier, may change a letter several syllables back), nukta, ikar (ि typed before the letter in Preeti), ट्ट, then a single syllable scan that places reph (`{`) and vowel signs/marks. `{` and `m` are deliberately left unmapped by the char map.
+- `crates/core/src/unicode_to_preeti.rs`: derived from globalpolicy/UnicodeToPreeti (MIT). Keep its license header and `NOTICE` intact. Normalizes (nukta folding, half-letter placeholders in the Private Use Area) then maps.
+- `crates/core/src/docx.rs` (`docx` feature, default on): rewrites only `word/document.xml` body runs, resolving fonts via run → style → doc defaults in `styles.xml`; splices edits into the original XML text rather than re-serializing, copying every other zip entry unchanged. Enforces size/element/entry limits and refuses `DOCTYPE`. The scope limits in README "Document limits" are intentional (full conversion is the private Nyayapatra product); don't expand them casually.
 - `python/src/lib.rs`: thin bindings (`preeti_to_unicode`, `unicode_to_preeti`, `convert_docx`) with cached static rules; type stubs in `python/nyayapatra_converter_core.pyi`.
 
 ## Tests and fixtures
 
-- `tests/golden/*.tsv`: expected output for a fixed corpus. Regenerate with `UPDATE_GOLDEN=1 cargo test --test golden` only for a deliberate, explained behavior change; never just to make the test pass. Read `tests/golden/README.md` first.
-- `tests/reviewed_map.json`: hand-checked meaning of every Preeti glyph; `tests/reviewed_map.rs` also holds `reported_cases` (regressions from user reports).
-- `tests/words.rs`: (Unicode, Preeti) word pairs that must convert to each other in both directions; `tests/docx.rs`: builds `.docx` files in memory and checks `convert_docx` (needs the `docx` feature).
+- `crates/core/tests/golden/*.tsv`: expected output for a fixed corpus. Regenerate with `UPDATE_GOLDEN=1 cargo test --test golden` only for a deliberate, explained behavior change; never just to make the test pass. Read `crates/core/tests/golden/README.md` first.
+- `crates/core/tests/reviewed_map.json`: hand-checked meaning of every Preeti glyph; `crates/core/tests/reviewed_map.rs` also holds `reported_cases` (regressions from user reports).
+- `crates/core/tests/words.rs`: (Unicode, Preeti) word pairs that must convert to each other in both directions; `crates/core/tests/docx.rs`: builds `.docx` files in memory and checks `convert_docx` (needs the `docx` feature).
 
 ## Release and housekeeping
 
-- `version` in `Cargo.toml` and `python/Cargo.toml` must match; release is triggered by pushing tag `vX.Y.Z` on a main commit whose CI and security workflows passed.
+- `version` in `crates/core/Cargo.toml` and `python/Cargo.toml` must match; release is triggered by pushing tag `vX.Y.Z` on a main commit whose CI and security workflows passed.
 - Add a `CHANGELOG.md` entry for user-visible changes.
-- `LICENSE-*` and `NOTICE` are duplicated in `python/` and must stay byte-identical (CI `cmp`s them).
+- `LICENSE-*` and `NOTICE` are duplicated in `python/` and `crates/core/`, and `README.md` and `CHANGELOG.md` in `crates/core/` (the published crate ships them); edit the root file, then copy it. All must stay byte-identical (CI `cmp`s them).
 
 ## Subagents and workflow
 
