@@ -1,15 +1,13 @@
 # nyayapatra-converter-core
 
+> **Note:** This project started on February 25, 2025, and was recently separated from the private [Nyayapatra](https://nyayapatra.com) converter: the text engine and a simple document converter are open source here, while full-document conversion (tables, headers, footers, footnotes, text boxes, theme fonts) stays in [Nyayapatra](https://nyayapatra.com).
+
 Convert Nepali text between **Preeti** (the legacy ASCII-based font) and **Unicode** Devanagari, in both directions. Includes a simple converter for Word (`.docx`) files.
 
 | | Package | Import | Links |
 |---|---|---|---|
 | Rust | `nyayapatra-converter-core` | `use nyayapatra_converter_core` | [crates.io](https://crates.io/crates/nyayapatra-converter-core), [docs.rs](https://docs.rs/nyayapatra-converter-core) |
 | Python | `nyayapatra-converter-core` | `import nyayapatra_converter_core` | [PyPI](https://pypi.org/project/nyayapatra-converter-core/) |
-
-Full-document conversion (tables, headers, footers, footnotes, text boxes, theme fonts) is available at <https://nyayapatra.com>.
-
-This project was recently separated from the private [Nyayapatra](https://nyayapatra.com) converter: the text engine and a simple document converter are open source here, while full-document conversion stays in [Nyayapatra](https://nyayapatra.com).
 
 ## Features
 
