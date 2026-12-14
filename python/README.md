@@ -4,7 +4,7 @@ Convert Nepali text between Preeti and Unicode Devanagari, in both directions, p
 converter for Word (`.docx`) files. Python bindings of the Rust crate
 [`nyayapatra-converter-core`](https://github.com/iisiichaa-services/nyayapatra-converter-core).
 
-This project was recently separated from the private [Nyayapatra](https://nyayapatra.com) converter: the text engine and a simple document converter are open source here, while full-document conversion stays in [Nyayapatra](https://nyayapatra.com).
+> **Note:** This project was recently separated from the private [Nyayapatra](https://nyayapatra.com) converter: the text engine and a simple document converter are open source here, while full-document conversion stays in [Nyayapatra](https://nyayapatra.com).
 
 Installed as `nyayapatra-converter-core`, imported as `nyayapatra_converter_core`:
 
