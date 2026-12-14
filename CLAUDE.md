@@ -69,4 +69,6 @@ Non-Rust changes (CI workflows, docs, CLAUDE.md, agents, plugin/marketplace file
 3. `ci-checker` if CI could be affected, then `core-reviewer`; fix every finding or answer it with a reason, and repeat until nothing is left.
 4. Push, open a PR with the findings and how each was addressed, wait for GitHub CI. Stop and report the link. The user merges.
 
+Planning: the user drafts an issue, requirement or plan; `planner` (Opus) improves it, breaks big work into PR-sized issues, and returns the draft. It creates or edits GitHub issues only when the user asks.
+
 Other tasks: "does CI pass?" → `ci-checker`; release or tag prep → `release-prepper`; review of a branch or PR → `core-reviewer`.
