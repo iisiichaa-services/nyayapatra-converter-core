@@ -53,7 +53,7 @@ Cargo workspace: `crates/core` is the published crate `nyayapatra-converter-core
 
 ## Subagents and workflow
 
-**The user writes all Rust code** (`*.rs`, `Cargo.toml`, `Cargo.lock`). Agents never edit those files; they check, review and diagnose, and report back to the user. Delegate tasks to the agents in `.claude/agents/` (all in ponytail mode) and run independent ones in parallel.
+**The user writes all Rust code** (`*.rs`, `Cargo.toml`, `Cargo.lock`). Agents never edit those files; they check, review and diagnose, and report back to the user. Send checking and review to the agents in `.claude/agents/` (all in ponytail mode); run independent ones in parallel.
 
 Rust changes:
 
@@ -62,13 +62,11 @@ Rust changes:
 3. **Review (Opus):** `core-reviewer` reviews `git diff main...HEAD`; add `golden-diff-reviewer` if golden outputs changed. Findings go to the user with file:line and a suggested fix; agents don't apply them.
 4. Push, open a PR or post review comments only when the user asks. **The user merges; never merge a PR.**
 
-A wrongly converted word → `conversion-debugger` finds the root cause and proposes the fix and regression test; the user applies it.
-
 Non-Rust changes (CI workflows, docs, CLAUDE.md, agents, plugin/marketplace files, GitHub issues):
 
 1. Branch off `main`; never commit to or push `main`.
-2. `software-engineer` (Sonnet) makes the change.
-3. `ci-checker` if CI could be affected, then `core-reviewer`; send every finding back to `software-engineer` (fix it or answer with a reason) and repeat until nothing is left.
+2. Make the change in the main session.
+3. `ci-checker` if CI could be affected, then `core-reviewer`; fix every finding or answer it with a reason, and repeat until nothing is left.
 4. Push, open a PR with the findings and how each was addressed, wait for GitHub CI. Stop and report the link. The user merges.
 
 Other tasks: "does CI pass?" → `ci-checker`; release or tag prep → `release-prepper`; review of a branch or PR → `core-reviewer`.
