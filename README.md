@@ -130,8 +130,8 @@ cargo test --no-default-features     # text only
 cargo clippy --all-targets -- -D warnings
 ```
 
-- **Golden files:** `tests/golden/` holds the expected output for a fixed corpus. See its README before regenerating.
-- **Character map:** `tests/reviewed_map.json` pins every glyph of the character map.
+- **Golden files:** `crates/core/tests/golden/` holds the expected output for a fixed corpus. See its README before regenerating.
+- **Character map:** `crates/core/tests/reviewed_map.json` pins every glyph of the character map.
 
 ## Credits
 

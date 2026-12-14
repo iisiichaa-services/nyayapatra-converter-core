@@ -1,26 +1,5 @@
-[package]
-name = "nyayapatra-converter-core"
-version = "0.1.3"
-edition = "2024"
-rust-version = "1.89"
-description = "Preeti <-> Unicode Nepali text converter, plus a simple preview .docx converter"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/iisiichaa-services/nyayapatra-converter-core"
-readme = "README.md"
-keywords = ["nepali", "preeti", "unicode", "docx", "devanagari"]
-categories = ["text-processing", "internationalization"]
-include = ["src/**", "/LICENSE-*", "/NOTICE", "/README.md", "/CHANGELOG.md"]
-
-[features]
-default = ["docx"]
-# The preview .docx converter (`convert_docx`); text-only users can turn it off.
-docx = ["dep:zip", "dep:xmlparser", "dep:thiserror"]
-
-[dependencies]
-regex = "1.11.1"
-thiserror = { version = "1", optional = true }
-xmlparser = { version = "0.13.6", optional = true }
-zip = { optional = true, version = "9.7.1", features = ["deflate"], default-features = false }
-
-[dev-dependencies]
-serde_json = "1.0.140"
+[workspace]
+members = ["crates/*"]
+# Own workspace and lockfile: pyo3 stays out of this one.
+exclude = ["python"]
+resolver = "3"

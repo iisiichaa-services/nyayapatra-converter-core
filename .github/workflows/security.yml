@@ -6,10 +6,10 @@ on:
   # By hand, e.g. for a main commit a force-push gave no push run (release.yml needs one).
   workflow_dispatch:
   pull_request:
-    paths-ignore: ['README.md', 'tests/**/*.md', 'LICENSE*']
+    paths-ignore: ['README.md', 'crates/core/tests/**/*.md', 'LICENSE*']
   push:
     branches: [main]
-    paths-ignore: ['README.md', 'tests/**/*.md', 'LICENSE*']
+    paths-ignore: ['README.md', 'crates/core/tests/**/*.md', 'LICENSE*']
   schedule:
     - cron: "23 3 * * 1" # Mondays
 
