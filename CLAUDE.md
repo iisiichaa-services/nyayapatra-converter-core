@@ -53,16 +53,20 @@ Cargo workspace: `crates/core` is the published crate `nyayapatra-converter-core
 
 ## Subagents and workflow
 
-Delegate every task to a subagent in `.claude/agents/`; don't do the work in the main session. Every agent works in ponytail mode (full).
+**The user writes all Rust code** (`*.rs`, `Cargo.toml`, `Cargo.lock`). Agents never edit those files; they check, review and diagnose, and report back to the user. Send checking and review to the agents in `.claude/agents/` (all in ponytail mode); run independent ones in parallel.
 
-Any change to the repo follows this loop:
+Rust changes:
 
-1. Create a branch off `main`. Never commit to or push `main`.
-2. **Code (Sonnet):** `software-engineer` makes the change (`conversion-debugger` for a wrongly converted word).
-3. **CI:** `ci-checker` runs the CI checks locally. On failure, send the report back to the coding agent and repeat.
-4. **Review (Opus):** `core-reviewer` reviews the branch diff (`git diff main...HEAD`). Add `golden-diff-reviewer` if golden outputs changed.
-5. **Address:** send every finding back to `software-engineer`. Each finding is fixed or answered with a reason. Then repeat steps 3–4 until the reviewer reports nothing left and CI passes.
-6. Push the branch and open a PR (`gh pr create`). Put the review findings and how each was addressed in the PR body. Wait for the GitHub CI and security workflows to pass; if they fail, go back to step 2.
-7. Stop. Report the PR link. **The user merges; never merge a PR yourself.**
+1. The user writes the code on a branch off `main`.
+2. **CI:** `ci-checker` runs the CI checks locally and reports failures.
+3. **Review (Opus):** `core-reviewer` reviews `git diff main...HEAD`; add `golden-diff-reviewer` if golden outputs changed. Findings go to the user with file:line and a suggested fix; agents don't apply them.
+4. Push, open a PR or post review comments only when the user asks. **The user merges; never merge a PR.**
 
-Other tasks: "does CI pass?" → `ci-checker`; release or tag prep → `release-prepper`; review of an existing branch or PR → `core-reviewer`; anything else → `software-engineer`. Run independent agents in parallel.
+Non-Rust changes (CI workflows, docs, CLAUDE.md, agents, plugin/marketplace files, GitHub issues):
+
+1. Branch off `main`; never commit to or push `main`.
+2. Make the change in the main session.
+3. `ci-checker` if CI could be affected, then `core-reviewer`; fix every finding or answer it with a reason, and repeat until nothing is left.
+4. Push, open a PR with the findings and how each was addressed, wait for GitHub CI. Stop and report the link. The user merges.
+
+Other tasks: "does CI pass?" → `ci-checker`; release or tag prep → `release-prepper`; review of a branch or PR → `core-reviewer`.
