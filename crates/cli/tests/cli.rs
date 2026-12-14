@@ -126,3 +126,46 @@ fn docx_round_trip_and_no_overwrite() {
     assert!(String::from_utf8_lossy(&r.stderr).contains("cannot convert"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn docx_output_keeps_symlink_and_mode() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let dir = std::env::temp_dir().join(format!("nyayapatra-cli-unix-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let inp = dir.join("in.docx");
+    std::fs::write(
+        &inp,
+        docx("<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Preeti\"/></w:rPr><w:t>g]kfn</w:t></w:r></w:p>"),
+    )
+    .unwrap();
+    let (target, link) = (dir.join("target.docx"), dir.join("link.docx"));
+    std::fs::write(&target, "stale").unwrap();
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
+    symlink(&target, &link).unwrap();
+
+    let r = nyayapatra(
+        &[
+            "docx",
+            inp.to_str().unwrap(),
+            "-o",
+            link.to_str().unwrap(),
+            "--to",
+            "unicode",
+        ],
+        None,
+    );
+    stdout(&r);
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_ne!(std::fs::read(&target).unwrap(), b"stale");
+    assert_eq!(
+        std::fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
