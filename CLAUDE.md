@@ -46,3 +46,17 @@ MSRV is `rust-version` in `Cargo.toml` (1.89, edition 2024); CI checks it with `
 - `version` in `Cargo.toml` and `python/Cargo.toml` must match; release is triggered by pushing tag `vX.Y.Z` on a main commit whose CI and security workflows passed.
 - Add a `CHANGELOG.md` entry for user-visible changes.
 - `LICENSE-*` and `NOTICE` are duplicated in `python/` and must stay byte-identical (CI `cmp`s them).
+
+## Subagents
+
+Delegate every task to a subagent in `.claude/agents/`; don't do the work in the main session. Pick by task:
+
+- Code change (feature, fix, refactor, bindings): `software-engineer`, then `core-reviewer` on the result.
+- Wrong conversion of a specific word or text: `conversion-debugger`.
+- Golden test failures or a regenerated golden diff: `golden-diff-reviewer`.
+- "Does CI pass?" / before committing: `ci-checker`.
+- Preparing a release or tag: `release-prepper`.
+- Review of a branch, PR or diff: `core-reviewer`.
+- Anything else: `software-engineer`.
+
+Run independent agents in parallel. Every agent works in ponytail mode (full).
