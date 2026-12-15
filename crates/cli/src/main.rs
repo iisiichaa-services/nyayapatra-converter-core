@@ -1,4 +1,8 @@
-use std::{io::Write, path::PathBuf, process::ExitCode};
+use std::{
+    io::{IsTerminal, Write},
+    path::PathBuf,
+    process::ExitCode,
+};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use nyayapatra_converter_core::{Direction, ProcessedRules};
@@ -24,7 +28,7 @@ enum Converter {
         #[arg(long, short)]
         to: Target,
 
-        input: String,
+        input: Option<String>,
     },
     /// Convert docx input
     Docx {
@@ -49,10 +53,21 @@ impl From<Target> for Direction {
     }
 }
 
-fn convert_text(direction: Direction, input_string: String) -> Result<(), String> {
+fn convert_text(direction: Direction, input: Option<String>) -> Result<(), String> {
     let rules = ProcessedRules::builtin(direction);
+    let result = match input {
+        Some(input) => direction.convert(&rules, &input),
+        None if std::io::stdin().is_terminal() => return Err("Input is required".into()),
+        None => {
+            // support piped operation
+            let piped = std::io::read_to_string(std::io::stdin())
+                .map_err(|e| format!("Cannot read stdin {e}"))?;
+            piped
+        }
+    };
     let mut out = std::io::stdout().lock();
-    writeln!(out, "{}", direction.convert(&rules, &input_string))
+    writeln!(out, "{}", direction.convert(&rules, &result))
+        .and_then(|()| out.flush())
         .map_err(|error| format!("Failed: {error}"))?;
     Ok(())
 }
