@@ -1,5 +1,5 @@
 use std::{
-    io::{IsTerminal, Write},
+    io::{self, IsTerminal, Write},
     path::PathBuf,
     process::ExitCode,
 };
@@ -27,6 +27,8 @@ enum Converter {
         /// Convert input text to the target
         #[arg(long, short)]
         to: Target,
+
+        /// text to convert
         #[arg(allow_hyphen_values = true)]
         input: Option<String>,
     },
@@ -36,8 +38,10 @@ enum Converter {
         #[arg(long, short)]
         to: Target,
 
+        /// docx file to convert
         input: PathBuf,
 
+        /// output file name
         #[arg(long, short)]
         output: PathBuf,
     },
@@ -65,34 +69,54 @@ fn convert_text(direction: Direction, input: Option<String>) -> Result<(), Strin
         None if std::io::stdin().is_terminal() => return Err("Input is required".into()),
         None => {
             // support piped operation
-            let piped = std::io::read_to_string(std::io::stdin())
-                .map_err(|e| format!("Cannot read stdin {e}"))?;
-            piped
+            std::io::read_to_string(std::io::stdin())
+                .map_err(|e| format!("Cannot read stdin {e}"))?
         }
     };
     let mut out = std::io::stdout().lock();
-    writeln!(out, "{}", direction.convert(&rules, &result))
-        .and_then(|()| out.flush())
-        .map_err(|error| format!("Failed: {error}"))?;
-    Ok(())
+    let converted = direction.convert(&rules, &result);
+    let response = if result.ends_with("\n") {
+        write!(out, "{}", converted)
+    } else {
+        writeln!(out, "{}", converted)
+    }
+    .and_then(|()| out.flush());
+
+    match response {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(error) => Err(format!("Failed: {error}")),
+    }
 }
 
-/// Placeholder stub
 fn convert_document(direction: Direction, input: PathBuf, output: PathBuf) -> Result<(), String> {
     let rules = ProcessedRules::builtin(direction);
-    let same = match (input.canonicalize(), output.canonicalize()) {
-        (Ok(input), Ok(output)) if input == output => true,
-        _ => false,
-    };
-    if same || input == output {
+    let is_same = matches!((input.canonicalize(), output.canonicalize()), (Ok(input),Ok(output)) if input == output);
+    if is_same || input == output {
         return Err("Input and Output file must be different.".into());
     }
     let bytes =
         std::fs::read(&input).map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
-    let converted = convert_docx(&bytes, direction, &rules)
+    let converted_bytes = convert_docx(&bytes, direction, &rules)
         .map_err(|e| format!("Failed to convert {}: {e}", input.display()))?;
-    std::fs::write(&output, converted)
-        .map_err(|e| format!("Failed to write {}: {e} ", output.display()))?;
+    let output = output.canonicalize().unwrap_or(output);
+
+    // this way .tmp is always appended
+    let mut temp_file = output.clone().into_os_string();
+    temp_file.push(format!(".{}.tmp", std::process::id()));
+    let temp_file = PathBuf::from(temp_file);
+    let perms = std::fs::metadata(&output).map(|m| m.permissions());
+    std::fs::write(&temp_file, converted_bytes)
+        .and_then(|()| std::fs::rename(&temp_file, &output))
+        .inspect(|()| {
+            if let Ok(p) = perms {
+                let _ = std::fs::set_permissions(&output, p);
+            }
+        })
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&temp_file);
+        })
+        .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
     Ok(())
 }
 

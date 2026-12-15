@@ -4,7 +4,7 @@ use std::process::{Command, Output, Stdio};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 fn nyayapatra(args: &[&str], stdin: Option<&str>) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_nyayapatra-cli"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nyayapatra"))
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -27,7 +27,7 @@ fn stdout(o: &Output) -> String {
 #[test]
 fn text_from_argument() {
     assert_eq!(
-        stdout(&nyayapatra(&["text", "--to", "unicode", "g]kfn"], None)),
+        stdout(&nyayapatra(&["text", "--to", "unicode", "g]kfn\n"], None)),
         "नेपाल\n"
     );
     assert_eq!(
