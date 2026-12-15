@@ -5,7 +5,7 @@ use std::{
 };
 
 use clap::{Parser, Subcommand, ValueEnum};
-use nyayapatra_converter_core::{Direction, ProcessedRules};
+use nyayapatra_converter_core::{Direction, ProcessedRules, convert_docx};
 
 /// Nyayapatra CLI
 #[derive(Parser, Debug)]
@@ -35,6 +35,11 @@ enum Converter {
         /// Convert input docx to the target
         #[arg(long, short)]
         to: Target,
+
+        input: PathBuf,
+
+        #[arg(long, short)]
+        output: PathBuf,
     },
 }
 
@@ -56,7 +61,7 @@ impl From<Target> for Direction {
 fn convert_text(direction: Direction, input: Option<String>) -> Result<(), String> {
     let rules = ProcessedRules::builtin(direction);
     let result = match input {
-        Some(input) => direction.convert(&rules, &input),
+        Some(input) => input,
         None if std::io::stdin().is_terminal() => return Err("Input is required".into()),
         None => {
             // support piped operation
@@ -73,14 +78,28 @@ fn convert_text(direction: Direction, input: Option<String>) -> Result<(), Strin
 }
 
 /// Placeholder stub
-fn convert_document(_direction: Direction, _path: PathBuf) -> Result<(), String> {
-    Err("Not Implemented".into())
+fn convert_document(direction: Direction, input: PathBuf, output: PathBuf) -> Result<(), String> {
+    let rules = ProcessedRules::builtin(direction);
+    let same = match (input.canonicalize(), output.canonicalize()) {
+        (Ok(input), Ok(output)) if input == output => true,
+        _ => false,
+    };
+    if same || input == output {
+        return Err("Input and Output file must be different.".into());
+    }
+    let bytes =
+        std::fs::read(&input).map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
+    let converted = convert_docx(&bytes, direction, &rules)
+        .map_err(|e| format!("Failed to convert {}: {e}", input.display()))?;
+    std::fs::write(&output, converted)
+        .map_err(|e| format!("Failed to write {}: {e} ", output.display()))?;
+    Ok(())
 }
 
 fn main() -> ExitCode {
     let converter = match Nyayapatra::parse().converter {
         Converter::Text { to, input } => convert_text(to.into(), input),
-        Converter::Docx { to } => convert_document(to.into(), "".into()),
+        Converter::Docx { to, input, output } => convert_document(to.into(), input, output),
     };
     match converter {
         Ok(()) => ExitCode::SUCCESS,
