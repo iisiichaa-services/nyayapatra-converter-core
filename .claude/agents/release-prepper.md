@@ -12,7 +12,7 @@ Check and report each:
 
 1. `version` in `crates/core/Cargo.toml` equals the one in `python/Cargo.toml`.
 2. `crates/core/CHANGELOG.md` has a `## [X.Y.Z] - YYYY-MM-DD` section for that version covering the commits since the last tag (`git log $(git describe --tags --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD)..HEAD --oneline`).
-3. `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` are byte-identical to their copies in `python/` and `crates/core/`.
+3. `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` are byte-identical to their copies in `python/`, `crates/core/` and `crates/cli/`.
 4. The current branch is `main`, the work tree is clean, and HEAD is pushed to `origin/main`.
 5. If `gh` is available: ci.yml and security.yml succeeded on main for HEAD (`gh run list --commit $(git rev-parse HEAD)`). release.yml refuses the tag otherwise.
 
