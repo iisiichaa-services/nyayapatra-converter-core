@@ -3,6 +3,10 @@ name: ci
 # Checks. release.yml does not rerun them: it requires a successful run of
 # this workflow, and of security.yml, on main for the tagged commit.
 #
+# A pull request checks only the crates it affects, plus the crates that depend on them
+# (.github/scripts/affected.sh); formatting and the license copies are always checked, they take seconds.
+# A push to main checks everything, because release.yml relies on it.
+#
 # The toolchain is pinned and checksum-verified (.github/actions/rust-toolchain).
 on:
   # By hand, e.g. for a main commit a force-push gave no push run (release.yml needs one).
@@ -29,12 +33,40 @@ env:
 # Runner: GitHub-hosted only (public repo: never self-hosted, fork PRs would run on it).
 
 jobs:
+  affected:
+    name: "Affected crates"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.affected.outputs.packages }}
+      core: ${{ steps.affected.outputs.core }}
+      python: ${{ steps.affected.outputs.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request checks out its merge commit; the first parent is the base.
+          fetch-depth: 2
+      - run: .github/scripts/affected_test.sh
+      - id: affected
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+            .github/scripts/affected.sh < "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/affected"
+          else
+            .github/scripts/affected.sh --all > "$RUNNER_TEMP/affected"
+          fi
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/affected"
+
   # One job for every check: all steps run even when an earlier one fails, so one push shows every
   # problem.
   check:
     name: "Rust: fmt, clippy, tests, docs"
+    needs: affected
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      PACKAGES: ${{ needs.affected.outputs.packages }} # unquoted below on purpose: several flags
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,29 +82,31 @@ jobs:
           for f in LICENSE-MIT LICENSE-APACHE NOTICE; do cmp "$f" "python/$f"; done
           for f in LICENSE-MIT LICENSE-APACHE NOTICE; do cmp "$f" "crates/core/$f"; done
           for f in LICENSE-MIT LICENSE-APACHE NOTICE; do cmp "$f" "crates/cli/$f"; done
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo clippy --locked --all-targets -- -D warnings
-      # Core only: the CLI turns on core's docx feature, so a workspace-wide run would not be text-only.
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.packages != '' }}
+        run: cargo clippy --locked $PACKAGES --all-targets -- -D warnings
+      # Text only. Core alone: a crate that turns on its docx feature would turn it on here too.
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.core == 'true' }}
         run: cargo clippy --locked -p nyayapatra-converter-core --no-default-features --all-targets -- -D warnings
       # Unit, integration and doc tests.
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo test --locked
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.packages != '' }}
+        run: cargo test --locked $PACKAGES
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.core == 'true' }}
         run: cargo test --locked -p nyayapatra-converter-core --no-default-features
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
-        run: cargo doc --locked --no-deps
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.packages != '' }}
+        run: cargo doc --locked --no-deps $PACKAGES
         env:
           RUSTDOCFLAGS: -D warnings
       # The Python bindings crate (own workspace).
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.python == 'true' }}
         run: cargo fmt --manifest-path python/Cargo.toml --check
-      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && needs.affected.outputs.python == 'true' }}
         run: cargo clippy --locked --manifest-path python/Cargo.toml -- -D warnings
 
   # The oldest compiler the crate claims: `rust-version` in crates/core/Cargo.toml.
   msrv:
     name: "Rust: MSRV check"
+    needs: affected
+    if: ${{ needs.affected.outputs.packages != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -91,12 +125,16 @@ jobs:
           components: ""
       - name: Runner-local target dir
         run: echo "CARGO_TARGET_DIR=$RUNNER_TOOL_CACHE/nyayapatra-converter-core/target-msrv" >> "$GITHUB_ENV"
-      - run: cargo check --locked --all-targets
+      - run: cargo check --locked $PACKAGES --all-targets
+        env:
+          PACKAGES: ${{ needs.affected.outputs.packages }}
 
   # Builds the extension and runs the pytest suite on one Python (the wheel is abi3, so one version
   # covers the ABI; wheels for other platforms are built by python-wheels.yml).
   python:
     name: "Python: build and pytest"
+    needs: affected
+    if: ${{ needs.affected.outputs.python == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

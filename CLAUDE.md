@@ -8,7 +8,7 @@ Rust crate converting Nepali text between Preeti (legacy ASCII font encoding) an
 
 Besides the commands below, CI `cmp`s `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` at the root against their copies in `python/`, `crates/core/` and `crates/cli/`.
 
-CI (`.github/workflows/ci.yml`) runs all of these; run the relevant ones before finishing:
+CI (`.github/workflows/ci.yml`) runs all of these on `main`. On a PR it runs them only for the affected crates and the crates that depend on them (`.github/scripts/affected.sh`; a root `Cargo.toml`/`Cargo.lock` or workflow change affects everything). Run the relevant ones before finishing:
 
 ```sh
 cargo fmt --all --check
