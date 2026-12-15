@@ -27,7 +27,7 @@ enum Converter {
         /// Convert input text to the target
         #[arg(long, short)]
         to: Target,
-
+        #[arg(allow_hyphen_values = true)]
         input: Option<String>,
     },
     /// Convert docx input
