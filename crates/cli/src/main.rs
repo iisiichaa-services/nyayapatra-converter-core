@@ -1,5 +1,7 @@
+use std::{io::Write, path::PathBuf, process::ExitCode};
+
 use clap::{Parser, Subcommand, ValueEnum};
-use nyayapatra_converter_core::Direction;
+use nyayapatra_converter_core::{Direction, ProcessedRules};
 
 /// Nyayapatra CLI
 #[derive(Parser, Debug)]
@@ -10,7 +12,7 @@ use nyayapatra_converter_core::Direction;
 )]
 struct Nyayapatra {
     #[command(subcommand)]
-    command: Converter,
+    converter: Converter,
 }
 
 /// Text or docx converter sub command
@@ -21,6 +23,8 @@ enum Converter {
         /// Convert input text to the target
         #[arg(long, short)]
         to: Target,
+
+        input: String,
     },
     /// Convert docx input
     Docx {
@@ -45,7 +49,29 @@ impl From<Target> for Direction {
     }
 }
 
-fn main() {
-    let cli = Nyayapatra::parse();
-    println!("Chalyo {cli:?}")
+fn convert_text(direction: Direction, input_string: String) -> Result<(), String> {
+    let rules = ProcessedRules::builtin(direction);
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{}", direction.convert(&rules, &input_string))
+        .map_err(|error| format!("Failed: {error}"))?;
+    Ok(())
+}
+
+/// Placeholder stub
+fn convert_document(_direction: Direction, _path: PathBuf) -> Result<(), String> {
+    Err("Not Implemented".into())
+}
+
+fn main() -> ExitCode {
+    let converter = match Nyayapatra::parse().converter {
+        Converter::Text { to, input } => convert_text(to.into(), input),
+        Converter::Docx { to } => convert_document(to.into(), "".into()),
+    };
+    match converter {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("nyayapatra: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
