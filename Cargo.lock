@@ -557,6 +557,7 @@ dependencies = [
  "nyayapatra-converter-core",
  "rmcp",
  "serde",
+ "serde_json",
  "tokio",
  "zip",
 ]
