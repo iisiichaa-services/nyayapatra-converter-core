@@ -1,6 +1,7 @@
 use std::{
+    fs::{self, File},
     io::{self, IsTerminal, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
 };
 
@@ -101,23 +102,34 @@ fn convert_document(direction: Direction, input: PathBuf, output: PathBuf) -> Re
         .map_err(|e| format!("Failed to convert {}: {e}", input.display()))?;
     let output = output.canonicalize().unwrap_or(output);
 
-    // this way .tmp is always appended
-    let mut temp_file = output.clone().into_os_string();
-    temp_file.push(format!(".{}.tmp", std::process::id()));
-    let temp_file = PathBuf::from(temp_file);
-    let perms = std::fs::metadata(&output).map(|m| m.permissions());
-    std::fs::write(&temp_file, converted_bytes)
-        .and_then(|()| std::fs::rename(&temp_file, &output))
-        .inspect(|()| {
-            if let Ok(p) = perms {
-                let _ = std::fs::set_permissions(&output, p);
+    write_output(&output, &converted_bytes)
+        .map_err(|e| format!("cannot write {}: {e}", output.display()))
+}
+
+fn write_output(output: &Path, bytes: &[u8]) -> io::Result<()> {
+    let perms = match File::options().write(true).open(output) {
+        Ok(mut file) => {
+            let meta = file.metadata()?;
+            // Devices and pipes: write in place, a rename would replace them.
+            if !meta.is_file() {
+                return file.write_all(bytes);
             }
-        })
-        .inspect_err(|_| {
-            let _ = std::fs::remove_file(&temp_file);
-        })
-        .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
-    Ok(())
+            Some(meta.permissions())
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e),
+    };
+    let mut temp = output.as_os_str().to_owned();
+    temp.push(format!(".{}.tmp", std::process::id()));
+    let mut file = File::create_new(&temp)?;
+    let written = perms
+        .map_or(Ok(()), |p| file.set_permissions(p))
+        .and_then(|()| file.write_all(bytes))
+        .and_then(|()| fs::rename(&temp, output));
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written
 }
 
 fn main() -> ExitCode {

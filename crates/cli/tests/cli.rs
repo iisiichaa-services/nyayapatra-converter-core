@@ -175,3 +175,64 @@ fn docx_output_keeps_symlink_and_mode() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn docx_readonly_output_is_refused_and_unchanged() {
+    let dir = std::env::temp_dir().join(format!("nyayapatra-cli-readonly-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (input, output) = (dir.join("input.docx"), dir.join("output.docx"));
+    std::fs::write(
+        &input,
+        docx("<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Preeti\"/></w:rPr><w:t>g]kfn</w:t></w:r></w:p>"),
+    )
+    .unwrap();
+
+    std::fs::write(&output, "keep me").unwrap();
+    let mut perms = std::fs::metadata(&output).unwrap().permissions();
+    perms.set_readonly(true);
+    std::fs::set_permissions(&output, perms).unwrap();
+
+    let r = nyayapatra(
+        &[
+            "docx",
+            input.to_str().unwrap(),
+            "-o",
+            output.to_str().unwrap(),
+            "--to",
+            "unicode",
+        ],
+        None,
+    );
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("cannot write"));
+    assert_eq!(std::fs::read(&output).unwrap(), b"keep me");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn docx_after_failed_conversion_existing_output_is_unchanged() {
+    let dir = std::env::temp_dir().join(format!("nyayapatra-cli-failed-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (input, output) = (dir.join("input.docx"), dir.join("output.docx"));
+
+    std::fs::write(&input, "plain").unwrap();
+    std::fs::write(&output, "keep me").unwrap();
+
+    let r = nyayapatra(
+        &[
+            "docx",
+            input.to_str().unwrap(),
+            "-o",
+            output.to_str().unwrap(),
+            "--to",
+            "unicode",
+        ],
+        None,
+    );
+    assert!(!r.status.success());
+    assert!(String::from_utf8_lossy(&r.stderr).contains("Failed to convert"));
+    assert_eq!(std::fs::read(&output).unwrap(), b"keep me");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
