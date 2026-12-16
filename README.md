@@ -96,6 +96,36 @@ with open("in.docx", "rb") as f:
 
 `direction` is `"preeti_to_unicode"` or `"unicode_to_preeti"`. Bad input raises `ValueError`.
 
+### Command line
+
+Build from source (needs Rust):
+
+```sh
+cargo install --git https://github.com/iisiichaa-services/nyayapatra-converter-core nyayapatra-cli
+```
+
+```sh
+nyayapatra text --to unicode 'g]kfn'                 # नेपाल
+echo 'नेपाल' | nyayapatra text --to preeti            # g]kfn
+nyayapatra docx --to unicode input.docx -o output.docx
+```
+
+### MCP server
+
+`nyayapatra mcp` lets AI tools such as Claude Code use the converter. It runs on your computer and talks over stdin/stdout.
+
+```sh
+claude mcp add nyayapatra -- nyayapatra mcp
+```
+
+| Tool | What it does |
+|---|---|
+| `preeti_to_unicode` | Converts Preeti text to Unicode (up to 1 MiB) |
+| `unicode_to_preeti` | Converts Unicode text to Preeti (up to 1 MiB) |
+| `convert_docx` | Converts a `.docx` file and saves the result as a new file |
+
+`convert_docx` needs absolute paths and won't replace an existing file. It has the same [limits](#document-limits) as the library. The server can read and write the files your user account can.
+
 ## Document limits
 
 `convert_docx` is a preview converter and is deliberately simple.

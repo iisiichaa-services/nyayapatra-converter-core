@@ -143,7 +143,7 @@ fn main() -> ExitCode {
     let result = match NyayapatraCLI::parse().sub_command {
         SubCommand::Text { to, input } => convert_text(to.into(), input),
         SubCommand::Docx { to, input, output } => convert_document(to.into(), input, output),
-        SubCommand::Mcp {} => mcp::run().map_err(|e| e.to_string()),
+        SubCommand::Mcp => mcp::run().map_err(|e| e.to_string()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

@@ -65,7 +65,10 @@ impl NyayapatraMCP {
         }
     }
 
-    #[tool(description = "Convert Preeti font to Unicode")]
+    #[tool(
+        description = "Convert Preeti font to Unicode",
+        annotations(read_only_hint = true)
+    )]
     async fn preeti_to_unicode(
         &self,
         Parameters(ConvertTextRequest { text }): Parameters<ConvertTextRequest>,
@@ -77,7 +80,10 @@ impl NyayapatraMCP {
         ))
     }
 
-    #[tool(description = "Convert Unicode font to Preeti")]
+    #[tool(
+        description = "Convert Unicode font to Preeti",
+        annotations(read_only_hint = true)
+    )]
     async fn unicode_to_preeti(
         &self,
         Parameters(ConvertTextRequest { text }): Parameters<ConvertTextRequest>,
@@ -90,7 +96,7 @@ impl NyayapatraMCP {
     }
 
     #[tool(
-        description = "Convert a base64-encoded .docx which is a preview converter: body paragraphs and headings only"
+        description = "Convert a .docx file and save the result as a new file. Preview converter: body paragraphs and headings only."
     )]
     async fn convert_docx(
         &self,
