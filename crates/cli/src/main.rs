@@ -70,12 +70,12 @@ fn convert_text(direction: Direction, input: Option<String>) -> Result<(), Strin
         None => {
             // support piped operation
             std::io::read_to_string(std::io::stdin())
-                .map_err(|e| format!("Cannot read stdin {e}"))?
+                .map_err(|e| format!("Cannot read stdin: {e}"))?
         }
     };
     let mut out = std::io::stdout().lock();
     let converted = direction.convert(&rules, &result);
-    let response = if result.ends_with("\n") {
+    let response = if converted.ends_with("\n") {
         write!(out, "{}", converted)
     } else {
         writeln!(out, "{}", converted)
