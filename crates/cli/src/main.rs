@@ -7,7 +7,10 @@ use std::{
 
 use clap::{Parser, Subcommand, ValueEnum};
 use nyayapatra_converter_core::{Direction, ProcessedRules, convert_docx};
+use rmcp::schemars::{self, JsonSchema};
+use serde::Deserialize;
 
+mod mcp;
 /// Nyayapatra CLI
 #[derive(Parser, Debug)]
 #[command(
@@ -15,14 +18,17 @@ use nyayapatra_converter_core::{Direction, ProcessedRules, convert_docx};
     about,
     long_about = "Nyayapatra CLI to convert Preeti <-> Unicode"
 )]
-struct Nyayapatra {
+struct NyayapatraCLI {
     #[command(subcommand)]
-    converter: Converter,
+    sub_command: SubCommand,
 }
 
 /// Text or docx converter sub command
 #[derive(Subcommand, Debug)]
-enum Converter {
+enum SubCommand {
+    /// Start MCP
+    Mcp,
+
     /// Convert text input
     Text {
         /// Convert input text to the target
@@ -48,7 +54,8 @@ enum Converter {
     },
 }
 
-#[derive(Debug, ValueEnum, Clone)]
+#[derive(Debug, ValueEnum, Clone, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
 enum Target {
     Preeti,
     Unicode,
@@ -133,11 +140,12 @@ fn write_output(output: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
-    let converter = match Nyayapatra::parse().converter {
-        Converter::Text { to, input } => convert_text(to.into(), input),
-        Converter::Docx { to, input, output } => convert_document(to.into(), input, output),
+    let result = match NyayapatraCLI::parse().sub_command {
+        SubCommand::Text { to, input } => convert_text(to.into(), input),
+        SubCommand::Docx { to, input, output } => convert_document(to.into(), input, output),
+        SubCommand::Mcp {} => mcp::run().map_err(|e| e.to_string()),
     };
-    match converter {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("nyayapatra: {e}");
