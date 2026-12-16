@@ -124,7 +124,7 @@ with open("in.docx", "rb") as f:
 
 ```sh
 cargo test                           # unit, golden, word-list and document tests
-cargo test --no-default-features     # text only
+cargo test -p nyayapatra-converter-core --no-default-features # text only
 cargo clippy --all-targets -- -D warnings
 ```
 

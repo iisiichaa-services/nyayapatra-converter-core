@@ -6,16 +6,16 @@ Rust crate converting Nepali text between Preeti (legacy ASCII font encoding) an
 
 ## Commands
 
-Besides the commands below, CI `cmp`s `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` at the root against their copies in `python/` and `crates/core/`.
+Besides the commands below, CI `cmp`s `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` at the root against their copies in `python/`, `crates/core/` and `crates/cli/`.
 
 CI (`.github/workflows/ci.yml`) runs all of these on `main`. On a PR it runs them only for the affected crates and the crates that depend on them (`.github/scripts/affected.sh`; a root `Cargo.toml`/`Cargo.lock` or workflow change affects everything). Run the relevant ones before finishing:
 
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
-cargo clippy --locked --no-default-features --all-targets -- -D warnings
+cargo clippy --locked -p nyayapatra-converter-core --no-default-features --all-targets -- -D warnings
 cargo test --locked                       # unit, integration and doc tests
-cargo test --locked --no-default-features # text engine only (no docx)
+cargo test --locked -p nyayapatra-converter-core --no-default-features # text engine only (no docx)
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
 
 # Python bindings crate (separate workspace, own Cargo.lock)
@@ -49,7 +49,7 @@ Cargo workspace: `crates/core` is the published crate `nyayapatra-converter-core
 
 - `version` in `crates/core/Cargo.toml` and `python/Cargo.toml` must match; release is triggered by pushing tag `vX.Y.Z` on a main commit whose CI and security workflows passed.
 - Add a `crates/core/CHANGELOG.md` entry for user-visible changes.
-- `LICENSE-*` and `NOTICE` are duplicated in `python/` and `crates/core/` (the published crate ships them); edit the root file, then copy it. All must stay byte-identical (CI `cmp`s them). The README is shared via `readme = "../../README.md"`; the changelog lives in `crates/core/`.
+- `LICENSE-*` and `NOTICE` are duplicated in `python/`, `crates/core/` and `crates/cli/` (each ships them); edit the root file, then copy it. All must stay byte-identical (CI `cmp`s them). The README is shared via `readme = "../../README.md"`; the changelog lives in `crates/core/`.
 
 ## Subagents and workflow
 
