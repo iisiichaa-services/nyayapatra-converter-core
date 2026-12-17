@@ -45,7 +45,7 @@ struct ConvertDocxRequest {
     input_path: PathBuf,
     /// Absolute path for the converted .docx. Must not exist yet.
     output_path: PathBuf,
-    /// Conversion direction of the document.
+    /// Target encoding: `unicode` for a Preeti document, `preeti` for a Unicode one.
     to: crate::Target,
 }
 
