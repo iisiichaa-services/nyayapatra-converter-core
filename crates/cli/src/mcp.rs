@@ -135,10 +135,9 @@ impl NyayapatraMCP {
             )]));
         }
         let saved = format!("Saved {}", output_path.display());
-        let result =
-            tokio::task::spawn_blocking(move || save_docx(to.into(), &input_path, &output_path))
-                .await
-                .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+        let result = tokio::task::spawn_blocking(move || save_docx(to, &input_path, &output_path))
+            .await
+            .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         Ok(match result {
             Ok(()) => CallToolResult::success(vec![ContentBlock::text(saved)]),
             Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
