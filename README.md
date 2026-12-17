@@ -128,6 +128,14 @@ cargo test -p nyayapatra-converter-core --no-default-features # text only
 cargo clippy --all-targets -- -D warnings
 ```
 
+To run formatting and clippy on every commit that changes Rust files, and the tests on every push, turn on the Git hooks once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hooks never change your files. Skip them once with `--no-verify`.
+
 - **Golden files:** `crates/core/tests/golden/` holds the expected output for a fixed corpus. See its README before regenerating.
 - **Character map:** `crates/core/tests/reviewed_map.json` pins every glyph of the character map.
 
