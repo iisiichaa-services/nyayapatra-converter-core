@@ -272,7 +272,7 @@ fn only_two_text_tools_are_marked_read_only() {
 
 #[test]
 fn invalid_to_returns_error() {
-    let temp_dir = create_temp_folder("nyayapara-mcp-invalid-to-");
+    let temp_dir = create_temp_folder("nyayapatra-mcp-invalid-to-");
     let (input, output) = (temp_dir.join("input.docx"), temp_dir.join("output.docx"));
     create_preeti_docx(&input);
     let response = request(
@@ -294,4 +294,47 @@ fn invalid_to_returns_error() {
 fn stdout_is_only_json_rpc_and_exits_zero_on_stdin_close() {
     // session() asserts both.
     assert_eq!(session(&[("tools/list", json!({}))]).len(), 2);
+}
+
+#[test]
+fn text_of_exactly_one_mib_is_converted() {
+    let response = request(
+        "tools/call",
+        json!({"name": "preeti_to_unicode", "arguments": {"text": "a".repeat(1 << 20)}}),
+    );
+    assert_eq!(response["result"]["isError"], false);
+}
+
+#[test]
+fn either_relative_path_is_refused() {
+    for (input, output) in [("in.docx", "/nope/out.docx"), ("/nope/in.docx", "out.docx")] {
+        let response = request(
+            "tools/call",
+            json!({"name": "convert_docx", "arguments": {
+                "input_path": input, "output_path": output, "to": "unicode"
+            }}),
+        );
+        assert_eq!(
+            response["result"]["content"][0]["text"],
+            "Paths must be absolute"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn dangling_symlink_output_is_refused() {
+    let dir = create_temp_folder("nyayapatra-mcp-dangling");
+    let (input, link) = (dir.join("in.docx"), dir.join("link.docx"));
+    create_preeti_docx(&input);
+    std::os::unix::fs::symlink(dir.join("missing.docx"), &link).unwrap();
+    let response = request(
+        "tools/call",
+        json!({"name": "convert_docx", "arguments": {
+            "input_path": input, "output_path": link, "to": "unicode"
+        }}),
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(link.is_symlink());
+    std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -1,6 +1,10 @@
-use std::{path::PathBuf, sync::LazyLock};
+use std::{
+    fs::{self, File},
+    io::Write,
+    path::{Path, PathBuf},
+    sync::LazyLock,
+};
 
-use anyhow::Result;
 use rmcp::{
     ErrorData, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
@@ -22,7 +26,6 @@ static TO_PREETI: LazyLock<nyayapatra_converter_core::ProcessedRules> = LazyLock
     )
 });
 
-// or 1024 x 1024 1 MiB
 const MAX_TEXT: usize = 1 << 20; // or 1024 x 1024  which equals 1 MiB
 
 fn convert_text(
@@ -57,6 +60,21 @@ pub struct NyayapatraMCP {
     tool_router: ToolRouter<NyayapatraMCP>,
 }
 
+fn save_docx(to: crate::Target, input: &Path, output: &Path) -> Result<(), String> {
+    let rules = match to {
+        crate::Target::Unicode => &TO_UNICODE,
+        crate::Target::Preeti => &TO_PREETI,
+    };
+    let bytes = crate::convert_file(to.into(), rules, input)?;
+    let error = |e| format!("cannot write {}: {e}", output.display());
+    // create_new never replaces a file, even one made during the conversion.
+    let mut file = File::create_new(output).map_err(error)?;
+    file.write_all(&bytes).map_err(|e| {
+        let _ = fs::remove_file(output);
+        error(e)
+    })
+}
+
 #[tool_router(router = tool_router)]
 impl NyayapatraMCP {
     fn new() -> Self {
@@ -66,7 +84,7 @@ impl NyayapatraMCP {
     }
 
     #[tool(
-        description = "Convert Preeti font to Unicode",
+        description = "Convert Nepali text typed in the legacy Preeti font, which reads as ASCII gibberish (`g]kfn`), to Unicode Devanagari (`नेपाल`). Pass only Preeti text: English would be converted too. Up to 1 MiB.",
         annotations(read_only_hint = true)
     )]
     async fn preeti_to_unicode(
@@ -81,7 +99,7 @@ impl NyayapatraMCP {
     }
 
     #[tool(
-        description = "Convert Unicode font to Preeti",
+        description = "Convert Unicode Devanagari text (`नेपाल`) to the legacy Preeti font encoding (`g]kfn`), which reads correctly only in a Preeti font. Up to 1 MiB.",
         annotations(read_only_hint = true)
     )]
     async fn unicode_to_preeti(
@@ -117,11 +135,10 @@ impl NyayapatraMCP {
             )]));
         }
         let saved = format!("Saved {}", output_path.display());
-        let result = tokio::task::spawn_blocking(move || {
-            crate::convert_document(to.into(), input_path, output_path)
-        })
-        .await
-        .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
+        let result =
+            tokio::task::spawn_blocking(move || save_docx(to.into(), &input_path, &output_path))
+                .await
+                .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         Ok(match result {
             Ok(()) => CallToolResult::success(vec![ContentBlock::text(saved)]),
             Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
@@ -142,8 +159,13 @@ impl ServerHandler for NyayapatraMCP {
 }
 
 #[tokio::main]
-pub async fn run() -> Result<()> {
-    let service = NyayapatraMCP::new().serve(stdio()).await?;
+pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let service = match NyayapatraMCP::new().serve(stdio()).await {
+        Ok(service) => service,
+        // stdin closed before the handshake
+        Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
     service.waiting().await?;
     Ok(())
 }

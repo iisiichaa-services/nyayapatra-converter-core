@@ -97,16 +97,22 @@ fn convert_text(direction: Direction, input: Option<String>) -> Result<(), Strin
     }
 }
 
+fn convert_file(
+    direction: Direction,
+    rules: &ProcessedRules,
+    input: &Path,
+) -> Result<Vec<u8>, String> {
+    let bytes = fs::read(input).map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
+    convert_docx(&bytes, direction, rules)
+        .map_err(|e| format!("Failed to convert {}: {e}", input.display()))
+}
+
 fn convert_document(direction: Direction, input: PathBuf, output: PathBuf) -> Result<(), String> {
-    let rules = ProcessedRules::builtin(direction);
     let is_same = matches!((input.canonicalize(), output.canonicalize()), (Ok(input),Ok(output)) if input == output);
     if is_same || input == output {
         return Err("Input and Output file must be different.".into());
     }
-    let bytes =
-        std::fs::read(&input).map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
-    let converted_bytes = convert_docx(&bytes, direction, &rules)
-        .map_err(|e| format!("Failed to convert {}: {e}", input.display()))?;
+    let converted_bytes = convert_file(direction, &ProcessedRules::builtin(direction), &input)?;
     let output = output.canonicalize().unwrap_or(output);
 
     write_output(&output, &converted_bytes)
