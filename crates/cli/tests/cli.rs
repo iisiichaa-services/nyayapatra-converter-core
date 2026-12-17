@@ -1,7 +1,9 @@
-use std::io::{Cursor, Read, Write};
+mod common;
+
+use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
-use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+use crate::common::{create_preeti_docx, create_temp_folder, docx, open_docx};
 
 fn nyayapatra(args: &[&str], stdin: Option<&str>) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_nyayapatra"))
@@ -58,43 +60,16 @@ fn text_starting_with_hyphen() {
     assert!(stdout(&nyayapatra(&["text", "--to", "unicode", "-h"], None)).contains("Usage"));
 }
 
-// Minimal docx, as in crates/core/tests/docx.rs.
-fn docx(body: &str) -> Vec<u8> {
-    let mut z = ZipWriter::new(Cursor::new(Vec::new()));
-    let doc = format!(
-        "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{body}</w:body></w:document>"
-    );
-    for (name, data) in [
-        ("[Content_Types].xml", "<Types/>"),
-        ("word/document.xml", doc.as_str()),
-    ] {
-        z.start_file(name, SimpleFileOptions::default()).unwrap();
-        z.write_all(data.as_bytes()).unwrap();
-    }
-    z.finish().unwrap().into_inner()
-}
-
 #[test]
 fn docx_round_trip_and_no_overwrite() {
-    let dir = std::env::temp_dir().join(format!("nyayapatra-cli-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = create_temp_folder("nyayapatra-cli-");
     let (inp, out) = (dir.join("in.docx"), dir.join("out.docx"));
-    std::fs::write(
-        &inp,
-        docx("<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Preeti\"/></w:rPr><w:t>g]kfn</w:t></w:r></w:p>"),
-    )
-    .unwrap();
+    create_preeti_docx(&inp);
     let (i, o) = (inp.to_str().unwrap(), out.to_str().unwrap());
 
     let r = nyayapatra(&["docx", i, "-o", o, "--to", "unicode"], None);
     stdout(&r);
-    let mut xml = String::new();
-    ZipArchive::new(Cursor::new(std::fs::read(&out).unwrap()))
-        .unwrap()
-        .by_name("word/document.xml")
-        .unwrap()
-        .read_to_string(&mut xml)
-        .unwrap();
+    let xml = open_docx(&out);
     assert!(xml.contains("नेपाल"), "{xml}");
 
     let before = std::fs::read(&inp).unwrap();
@@ -140,11 +115,7 @@ fn docx_output_keeps_symlink_and_mode() {
     let dir = std::env::temp_dir().join(format!("nyayapatra-cli-unix-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let inp = dir.join("in.docx");
-    std::fs::write(
-        &inp,
-        docx("<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Preeti\"/></w:rPr><w:t>g]kfn</w:t></w:r></w:p>"),
-    )
-    .unwrap();
+    create_preeti_docx(&inp);
     let (target, link) = (dir.join("target.docx"), dir.join("link.docx"));
     std::fs::write(&target, "stale").unwrap();
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -178,8 +149,7 @@ fn docx_output_keeps_symlink_and_mode() {
 
 #[test]
 fn docx_readonly_output_is_refused_and_unchanged() {
-    let dir = std::env::temp_dir().join(format!("nyayapatra-cli-readonly-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = create_temp_folder("nyayapatra-cli-readonly-");
     let (input, output) = (dir.join("input.docx"), dir.join("output.docx"));
     std::fs::write(
         &input,
@@ -212,8 +182,7 @@ fn docx_readonly_output_is_refused_and_unchanged() {
 
 #[test]
 fn docx_after_failed_conversion_existing_output_is_unchanged() {
-    let dir = std::env::temp_dir().join(format!("nyayapatra-cli-failed-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = create_temp_folder("nyayapatra-cli-failed-");
     let (input, output) = (dir.join("input.docx"), dir.join("output.docx"));
 
     std::fs::write(&input, "plain").unwrap();

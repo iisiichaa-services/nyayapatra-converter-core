@@ -7,7 +7,10 @@ use std::{
 
 use clap::{Parser, Subcommand, ValueEnum};
 use nyayapatra_converter_core::{Direction, ProcessedRules, convert_docx};
+use rmcp::schemars::{self, JsonSchema};
+use serde::Deserialize;
 
+mod mcp;
 /// Nyayapatra CLI
 #[derive(Parser, Debug)]
 #[command(
@@ -15,14 +18,17 @@ use nyayapatra_converter_core::{Direction, ProcessedRules, convert_docx};
     about,
     long_about = "Nyayapatra CLI to convert Preeti <-> Unicode"
 )]
-struct Nyayapatra {
+struct NyayapatraCLI {
     #[command(subcommand)]
-    converter: Converter,
+    sub_command: SubCommand,
 }
 
 /// Text or docx converter sub command
 #[derive(Subcommand, Debug)]
-enum Converter {
+enum SubCommand {
+    /// Start MCP
+    Mcp,
+
     /// Convert text input
     Text {
         /// Convert input text to the target
@@ -48,7 +54,8 @@ enum Converter {
     },
 }
 
-#[derive(Debug, ValueEnum, Clone)]
+#[derive(Debug, ValueEnum, Clone, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
 enum Target {
     Preeti,
     Unicode,
@@ -90,16 +97,22 @@ fn convert_text(direction: Direction, input: Option<String>) -> Result<(), Strin
     }
 }
 
+fn convert_file(
+    direction: Direction,
+    rules: &ProcessedRules,
+    input: &Path,
+) -> Result<Vec<u8>, String> {
+    let bytes = fs::read(input).map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
+    convert_docx(&bytes, direction, rules)
+        .map_err(|e| format!("Failed to convert {}: {e}", input.display()))
+}
+
 fn convert_document(direction: Direction, input: PathBuf, output: PathBuf) -> Result<(), String> {
-    let rules = ProcessedRules::builtin(direction);
     let is_same = matches!((input.canonicalize(), output.canonicalize()), (Ok(input),Ok(output)) if input == output);
     if is_same || input == output {
         return Err("Input and Output file must be different.".into());
     }
-    let bytes =
-        std::fs::read(&input).map_err(|e| format!("Failed to read {}: {e}", input.display()))?;
-    let converted_bytes = convert_docx(&bytes, direction, &rules)
-        .map_err(|e| format!("Failed to convert {}: {e}", input.display()))?;
+    let converted_bytes = convert_file(direction, &ProcessedRules::builtin(direction), &input)?;
     let output = output.canonicalize().unwrap_or(output);
 
     write_output(&output, &converted_bytes)
@@ -133,11 +146,12 @@ fn write_output(output: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
-    let converter = match Nyayapatra::parse().converter {
-        Converter::Text { to, input } => convert_text(to.into(), input),
-        Converter::Docx { to, input, output } => convert_document(to.into(), input, output),
+    let result = match NyayapatraCLI::parse().sub_command {
+        SubCommand::Text { to, input } => convert_text(to.into(), input),
+        SubCommand::Docx { to, input, output } => convert_document(to.into(), input, output),
+        SubCommand::Mcp => mcp::run().map_err(|e| e.to_string()),
     };
-    match converter {
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("nyayapatra: {e}");
