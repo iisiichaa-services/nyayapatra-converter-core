@@ -37,7 +37,7 @@ pub(crate) fn create_preeti_docx(path: &Path) {
 
 pub(crate) fn open_docx(path: &Path) -> String {
     let mut xml = String::new();
-    ZipArchive::new(File::open(&path).unwrap())
+    ZipArchive::new(File::open(path).unwrap())
         .unwrap()
         .by_name("word/document.xml")
         .unwrap()
