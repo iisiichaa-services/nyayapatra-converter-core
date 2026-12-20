@@ -1,6 +1,6 @@
 # nyayapatra-converter-core
 
-> **Note:** This project started on February 25, 2025, and was recently separated from the private [Nyayapatra](https://nyayapatra.com) converter: the text engine and a simple document converter are open source here, while full-document conversion (tables, headers, footers, footnotes, text boxes, theme fonts) stays in [Nyayapatra](https://nyayapatra.com).
+> **Note:** This project started on February 25, 2025, and was recently separated from the private [Nyayapatra](https://nyayapatra.com) converter: the text engine and a simple document converter are open source here, while full-document conversion (tables, headers, footers, footnotes, text boxes, theme fonts) stays in [Nyayapatra](https://nyayapatra.com). The code has been refined and transfered using Claude Code.
 
 Convert Nepali text between **Preeti** (the legacy ASCII-based font) and **Unicode** Devanagari, in both directions. Includes a simple converter for Word (`.docx`) files.
 
